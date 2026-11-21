@@ -366,6 +366,8 @@ driver = AmazonSageMakerJumpstartPromptDriver(
 )
 ```
 
+If your endpoint expects a different request or response format, subclass `AmazonSageMakerJumpstartPromptDriver` and override `try_run` to handle the model's inference payload.
+
 ### Grok
 
 The [GrokPromptDriver](../../reference/griptape/drivers/prompt/grok_prompt_driver.md) uses [Grok's chat completion](https://docs.x.ai/docs/api-reference#chat-completions) endpoint.
