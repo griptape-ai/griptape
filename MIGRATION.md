@@ -2,7 +2,7 @@
 
 This document provides instructions for migrating your codebase to accommodate breaking changes introduced in new versions of Griptape.
 
-## Next Version (Security Hardening)
+## 1.13.X to 1.14.X
 
 ### Jinja templates are rendered in a sandbox.
 
@@ -79,6 +79,8 @@ import httpx2
 def factory(headers=None, timeout=None, auth=None) -> httpx2.AsyncClient:
     return httpx2.AsyncClient(headers=headers, timeout=timeout, auth=auth)
 ```
+
+## 1.9.X to 1.10.X
 
 ### `CommandRunner` now executes commands directly (`shell=False`).
 
