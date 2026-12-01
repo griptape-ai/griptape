@@ -2,6 +2,26 @@
 
 This document provides instructions for migrating your codebase to accommodate breaking changes introduced in new versions of Griptape.
 
+## 1.14.X to 1.15.X
+
+### Removed deprecated Griptape Cloud clients
+
+The following Griptape Cloud clients, deprecated in 1.14.0, have been removed:
+
+- `GriptapeCloudAssistantDriver`
+- `GriptapeCloudConversationMemoryDriver`
+- `GriptapeCloudEventListenerDriver`
+- `GriptapeCloudObservabilityDriver`
+- `GriptapeCloudRulesetDriver`
+- `GriptapeCloudStructureRunDriver`
+- `GriptapeCloudVectorStoreDriver`
+- `GriptapeCloudToolTool` and its base class, `BaseGriptapeCloudTool`
+- `griptape.utils.GriptapeCloudStructure`
+
+The `drivers-observability-griptape-cloud` extra has been removed as well.
+
+`GriptapeCloudPromptDriver`, `GriptapeCloudImageGenerationDriver`, and `GriptapeCloudFileManagerDriver` are unchanged.
+
 ## 1.13.X to 1.14.X
 
 ### Jinja templates are rendered in a sandbox.
