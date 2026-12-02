@@ -39,6 +39,11 @@ if TYPE_CHECKING:
 logger = logging.getLogger(Defaults.logging_config.logger_name)
 
 
+def _validate_max_tool_retries(_: object, attribute: Attribute, value: int | None) -> None:
+    if value is not None and (not isinstance(value, int) or isinstance(value, bool) or value < 0):
+        raise ValueError(f"{attribute.name} must be a non-negative integer or None")
+
+
 @define
 class PromptTask(
     BaseTask[TextArtifact | AudioArtifact | GenericArtifact | JsonArtifact | ListArtifact | ErrorArtifact],
@@ -66,6 +71,9 @@ class PromptTask(
     )
     tools: list[BaseTool] = field(factory=list, kw_only=True, metadata={"serializable": True})
     max_subtasks: int = field(default=DEFAULT_MAX_STEPS, kw_only=True, metadata={"serializable": True})
+    max_tool_retries: int | None = field(
+        default=None, kw_only=True, validator=_validate_max_tool_retries, metadata={"serializable": True}
+    )
     task_memory: TaskMemory | None = field(default=None, kw_only=True)
     subtasks: list[BaseSubtask] = field(factory=list)
     generate_assistant_subtask_template: Callable[[ActionsSubtask], str] = field(
@@ -215,6 +223,16 @@ class PromptTask(
         )
         for subtask_runner in self.subtask_runners:
             output = subtask_runner(output)
+            if (
+                isinstance(output, ErrorArtifact)
+                and self.max_tool_retries is not None
+                and self.tools
+                and self.reflect_on_tool_use
+                and subtask_runner == self.default_run_actions_subtasks
+            ):
+                # The tool loop stopped. A later runner could otherwise ask
+                # the model again while trying to validate the error as output.
+                return output
 
         if isinstance(output, (ListArtifact, TextArtifact, AudioArtifact, JsonArtifact, ModelArtifact, ErrorArtifact)):
             return output
@@ -310,17 +328,31 @@ class PromptTask(
             )
         )
 
+        retries_remaining = self.max_tool_retries
         while subtask.output is None:
             if len(self.subtasks) >= self.max_subtasks:
-                subtask.output = ErrorArtifact(f"Exceeded tool limit of {self.max_subtasks} subtasks per task")
-            else:
-                subtask.run()
+                limit_error = ErrorArtifact(f"Exceeded tool limit of {self.max_subtasks} subtasks per task")
+                subtask.output = limit_error
+                return limit_error
 
-                if self.reflect_on_tool_use:
-                    output = self.prompt_driver.run(self.prompt_stack).to_artifact(
-                        meta={"is_react_prompt": not self.prompt_driver.use_native_tools}
-                    )
-                    subtask = self.add_subtask(ActionsSubtask(output))
+            result = subtask.run()
+            if not self.reflect_on_tool_use:
+                continue
+
+            if retries_remaining is not None:
+                tool_outputs = result if isinstance(result, ListArtifact) else [result]
+                errors = [item.to_text() for item in tool_outputs if isinstance(item, ErrorArtifact)]
+                if errors:
+                    if retries_remaining == 0:
+                        return ErrorArtifact(
+                            f"Exceeded tool retry limit of {self.max_tool_retries}: {'; '.join(errors)}"
+                        )
+                    retries_remaining -= 1
+
+            output = self.prompt_driver.run(self.prompt_stack).to_artifact(
+                meta={"is_react_prompt": not self.prompt_driver.use_native_tools}
+            )
+            subtask = self.add_subtask(ActionsSubtask(output))
 
         return subtask.output
 
