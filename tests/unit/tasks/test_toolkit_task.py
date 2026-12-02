@@ -353,6 +353,7 @@ class TestToolkitSubtask:
             "child_ids": [],
             "max_meta_memory_entries": 20,
             "context": {},
+            "system_prompt": None,
             "rulesets": [],
             "rules": [],
             "prompt_driver": {
