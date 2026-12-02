@@ -21,7 +21,6 @@ from .memory.conversation import BaseConversationMemoryDriver
 from .memory.conversation.local import LocalConversationMemoryDriver
 from .memory.conversation.amazon_dynamodb import AmazonDynamoDbConversationMemoryDriver
 from .memory.conversation.redis import RedisConversationMemoryDriver
-from .memory.conversation.griptape_cloud import GriptapeCloudConversationMemoryDriver
 
 from .embedding import BaseEmbeddingDriver
 from .embedding.openai import OpenAiEmbeddingDriver
@@ -48,7 +47,6 @@ from .vector.azure_mongodb import AzureMongoDbVectorStoreDriver
 from .vector.dummy import DummyVectorStoreDriver
 from .vector.qdrant import QdrantVectorStoreDriver
 from .vector.astradb import AstraDbVectorStoreDriver
-from .vector.griptape_cloud import GriptapeCloudVectorStoreDriver
 from .vector.pgai import PgAiKnowledgeBaseVectorStoreDriver
 
 from .sql import BaseSqlDriver
@@ -92,7 +90,6 @@ from .event_listener import BaseEventListenerDriver
 from .event_listener.amazon_sqs import AmazonSqsEventListenerDriver
 from .event_listener.webhook import WebhookEventListenerDriver
 from .event_listener.aws_iot_core import AwsIotCoreEventListenerDriver
-from .event_listener.griptape_cloud import GriptapeCloudEventListenerDriver
 from .event_listener.pusher import PusherEventListenerDriver
 
 from .file_manager import BaseFileManagerDriver
@@ -108,7 +105,6 @@ from .rerank.voyageai import VoyageAiRerankDriver
 
 from .ruleset import BaseRulesetDriver
 from .ruleset.local import LocalRulesetDriver
-from .ruleset.griptape_cloud import GriptapeCloudRulesetDriver
 
 from .text_to_speech import BaseTextToSpeechDriver
 from .text_to_speech.dummy import DummyTextToSpeechDriver
@@ -116,7 +112,6 @@ from .text_to_speech.elevenlabs import ElevenLabsTextToSpeechDriver
 from .text_to_speech.openai import OpenAiTextToSpeechDriver, AzureOpenAiTextToSpeechDriver
 
 from .structure_run import BaseStructureRunDriver
-from .structure_run.griptape_cloud import GriptapeCloudStructureRunDriver
 from .structure_run.local import LocalStructureRunDriver
 
 from .audio_transcription import BaseAudioTranscriptionDriver
@@ -126,11 +121,9 @@ from .audio_transcription.openai import OpenAiAudioTranscriptionDriver
 from .observability import BaseObservabilityDriver
 from .observability.no_op import NoOpObservabilityDriver
 from .observability.open_telemetry import OpenTelemetryObservabilityDriver
-from .observability.griptape_cloud import GriptapeCloudObservabilityDriver
 from .observability.datadog import DatadogObservabilityDriver
 
 from .assistant import BaseAssistantDriver
-from .assistant.griptape_cloud import GriptapeCloudAssistantDriver
 from .assistant.openai import OpenAiAssistantDriver
 
 
@@ -193,15 +186,8 @@ __all__ = [
     "GoogleEmbeddingDriver",
     "GooglePromptDriver",
     "GoogleWebSearchDriver",
-    "GriptapeCloudAssistantDriver",
-    "GriptapeCloudConversationMemoryDriver",
-    "GriptapeCloudEventListenerDriver",
     "GriptapeCloudFileManagerDriver",
-    "GriptapeCloudObservabilityDriver",
     "GriptapeCloudPromptDriver",
-    "GriptapeCloudRulesetDriver",
-    "GriptapeCloudStructureRunDriver",
-    "GriptapeCloudVectorStoreDriver",
     "GrokPromptDriver",
     "HuggingFaceHubEmbeddingDriver",
     "HuggingFaceHubPromptDriver",

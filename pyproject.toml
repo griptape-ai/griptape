@@ -95,13 +95,6 @@ drivers-observability-opentelemetry = [
   "opentelemetry-instrumentation-threading>=0.49b2",
   "opentelemetry-exporter-otlp-proto-http>=1.25.0",
 ]
-drivers-observability-griptape-cloud = [
-  "opentelemetry-sdk>=1.25.0",
-  "opentelemetry-api>=1.25.0",
-  "opentelemetry-instrumentation>=0.49b2",
-  "opentelemetry-instrumentation-threading>=0.49b2",
-  "opentelemetry-exporter-otlp-proto-http>=1.25.0",
-]
 drivers-observability-datadog = [
   "opentelemetry-sdk>=1.25.0",
   "opentelemetry-api>=1.25.0",
