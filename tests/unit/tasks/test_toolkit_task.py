@@ -377,6 +377,7 @@ class TestToolkitSubtask:
                 }
             ],
             "max_subtasks": 20,
+            "max_tool_retries": None,
         }
 
     def test_from_dict(self):

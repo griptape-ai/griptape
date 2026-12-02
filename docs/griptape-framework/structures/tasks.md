@@ -84,6 +84,11 @@ You can pass in one or more Tools which the LLM will decide to use through Chain
 
 By default, Griptape will pass the results of Tool runs back to the LLM for reflection. This enables the LLM to reason about the results and potentially use additional tools.
 
+Set `max_tool_retries` on an `Agent` or `PromptTask` to limit how many times the model can respond to failed tool calls during the default tool loop.
+A parallel batch with one or more failures uses one retry. Successful batches leave the remaining retries available.
+With `max_tool_retries=0`, the first failed batch ends the task. If you omit the option, the existing `max_subtasks` limit applies throughout.
+When a limit is set, a tool call that cannot be parsed (for example, one that names an unknown tool) ends the default tool loop and returns the parsing error.
+
 However, there may be times where you may want the LLM to give you back the results directly, without reflection.
 You can disable this behavior by setting [reflect_on_tool_use](../../reference/griptape/tasks/prompt_task.md#griptape.tasks.prompt_task.PromptTask.reflect_on_tool_use) to `False`.
 

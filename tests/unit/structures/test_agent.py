@@ -37,6 +37,21 @@ class TestAgent:
         assert agent.task.rulesets[0].name == "Foo"
         assert agent.task.rulesets[1].name == "Bar"
 
+    def test_tool_retry_limit_survives_serialization(self):
+        agent = Agent(max_tool_retries=0)
+        task = agent.task.to_dict()
+        assert task["max_tool_retries"] == 0
+        task["prompt_driver"]["module_name"] = "tests.mocks.mock_prompt_driver"
+        assert PromptTask.from_dict(task).max_tool_retries == 0
+
+        del task["max_tool_retries"]
+        assert PromptTask.from_dict(task).max_tool_retries is None
+
+    @pytest.mark.parametrize("limit", [-1, 0.5, True])
+    def test_invalid_tool_retry_limit(self, limit):
+        with pytest.raises(ValueError, match="max_tool_retries"):
+            Agent(max_tool_retries=limit)
+
     def test_rules(self):
         agent = Agent(rules=[Rule("foo test")])
 
