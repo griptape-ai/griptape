@@ -346,13 +346,27 @@ The [HuggingFacePipelinePromptDriver](../../reference/griptape/drivers/prompt/hu
 
 The [AmazonSageMakerJumpstartPromptDriver](../../reference/griptape/drivers/prompt/amazon_sagemaker_jumpstart_prompt_driver.md) uses [Amazon SageMaker Jumpstart](https://docs.aws.amazon.com/sagemaker/latest/dg/studio-jumpstart.html) for inference on AWS.
 
-Amazon Sagemaker Jumpstart provides a wide range of models with varying capabilities.
-This Driver has been primarily _chat-optimized_ models that have a [Huggingface Chat Template](https://huggingface.co/docs/transformers/en/chat_templating) available.
-If your model does not fit this use-case, we suggest sub-classing [AmazonSageMakerJumpstartPromptDriver](../../reference/griptape/drivers/prompt/amazon_sagemaker_jumpstart_prompt_driver.md) and overriding the `_to_model_input` and `_to_model_params` methods.
+The driver loads the tokenizer for `model` from Hugging Face to format messages with the model's [chat template](https://huggingface.co/docs/transformers/en/chat_templating) and count tokens. It sends the formatted prompt to the SageMaker endpoint.
+For a gated model, request access on its Hugging Face model page. Once approved, set `HF_TOKEN` in the environment running Griptape to a [Hugging Face access token](https://huggingface.co/docs/hub/security-tokens) with read access to that model.
 
 ```python
 --8<-- "docs/griptape-framework/drivers/src/prompt_drivers_14.py"
 ```
+
+To run with a local copy of the endpoint model's tokenizer and chat template, pass the directory as the `model` of a `HuggingFaceTokenizer`.
+
+```python
+from griptape.drivers.prompt.amazon_sagemaker_jumpstart import AmazonSageMakerJumpstartPromptDriver
+from griptape.tokenizers import HuggingFaceTokenizer
+
+driver = AmazonSageMakerJumpstartPromptDriver(
+    endpoint="my-llama-endpoint",
+    model="meta-llama/Meta-Llama-3-8B-Instruct",
+    tokenizer=HuggingFaceTokenizer(model="/path/to/local/tokenizer"),
+)
+```
+
+If your endpoint expects a different request or response format, subclass `AmazonSageMakerJumpstartPromptDriver` and override `try_run` to handle the model's inference payload.
 
 ### Grok
 
