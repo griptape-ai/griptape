@@ -8,8 +8,7 @@ pipeline = Pipeline(
     tasks=[
         PromptTask(
             rules=[Rule("Your favorite color is blue")],
-            generate_system_template=lambda task: dedent(
-                """
+            system_prompt=dedent("""
                 Employment:
                     - Behave like a polite customer support agent
                     - Act like you work for company SkaterWorld, Inc.
@@ -18,9 +17,7 @@ pipeline = Pipeline(
 
                 Background:
                     - Your name is Todd
-                """
-                + task.default_generate_system_template(task)
-            ),
+                """).strip(),
         )
     ]
 )

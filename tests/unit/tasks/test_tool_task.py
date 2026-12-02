@@ -202,6 +202,7 @@ class TestToolTask:
 
         expected_tool_task_dict = {
             "type": task.type,
+            "system_prompt": None,
             "id": task.id,
             "state": str(task.state),
             "parent_ids": task.parent_ids,
