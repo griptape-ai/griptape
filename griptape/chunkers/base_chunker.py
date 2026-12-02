@@ -1,12 +1,18 @@
 from __future__ import annotations
 
+import re
 from abc import ABC
+from bisect import bisect_left
+from typing import TYPE_CHECKING
 
 from attrs import Attribute, Factory, define, field
 
 from griptape.artifacts import ListArtifact, TextArtifact
 from griptape.chunkers import ChunkSeparator
 from griptape.tokenizers import BaseTokenizer, OpenAiTokenizer
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 @define
@@ -25,17 +31,108 @@ class BaseChunker(ABC):
         default=Factory(lambda self: self.tokenizer.max_input_tokens, takes_self=True),
         kw_only=True,
     )
+    overlap_tokens: int = field(default=0, kw_only=True)
 
     @max_tokens.validator  # pyright: ignore[reportAttributeAccessIssue]
     def validate_max_tokens(self, _: Attribute, max_tokens: int) -> None:
         if max_tokens < 0:
             raise ValueError("max_tokens must be 0 or greater.")
+        if self.overlap_tokens > 0 and self.overlap_tokens >= max_tokens:
+            raise ValueError("overlap_tokens must be smaller than max_tokens.")
+
+    @overlap_tokens.validator  # pyright: ignore[reportAttributeAccessIssue]
+    def validate_overlap_tokens(self, _: Attribute, overlap_tokens: int) -> None:
+        if overlap_tokens < 0 or (overlap_tokens > 0 and overlap_tokens >= self.max_tokens):
+            raise ValueError("overlap_tokens must be nonnegative and, when enabled, smaller than max_tokens.")
 
     def chunk(self, text: TextArtifact | ListArtifact | str) -> list[TextArtifact]:
         text_to_chunk = text if isinstance(text, str) else text.to_text()
         reference = None if isinstance(text, str) else text.reference
 
-        return [TextArtifact(c, reference=reference) for c in self._chunk_recursively(text_to_chunk)]
+        chunks = (
+            self._chunk_with_overlap(text_to_chunk) if self.overlap_tokens else self._chunk_recursively(text_to_chunk)
+        )
+        return [TextArtifact(c, reference=reference) for c in chunks]
+
+    def _chunk_with_overlap(self, text: str) -> list[str]:
+        count = self.tokenizer.count_tokens
+        if count(text) <= self.max_tokens:
+            return [text]
+
+        align = self._separator_alignment(text)
+        chunks = []
+        start = end = 0
+
+        def extension_fits(length: int) -> bool:
+            return count(text[start : align(end + length)]) <= self.max_tokens
+
+        def overlap_fits(length: int) -> bool:
+            left = align(end - length)
+            # The next window must fit both the retained suffix and one new character or whole separator.
+            return (
+                count(text[left:end]) <= self.overlap_tokens and count(text[left : align(end + 1)]) <= self.max_tokens
+            )
+
+        while end < len(text):
+            extension = self._fitting_length(len(text) - end, self.max_tokens, extension_fits)
+            if not extension:
+                raise ValueError(f"Text at character {end} cannot fit within max_tokens.")
+            limit = align(end + extension)
+            if limit < len(text):
+                limit = self._separator_end(text, start, end, limit, align)
+            end = limit
+            chunks.append(text[start:end])
+            if end < len(text):
+                overlap = self._fitting_length(end - start, self.overlap_tokens, overlap_fits)
+                start = align(end - overlap)
+        return chunks
+
+    def _separator_alignment(self, text: str) -> Callable[[int], int]:
+        # Only separators that fit on their own can be kept intact. Match longer literals first (e.g. Markdown headings).
+        values = {s.value for s in self.separators if len(s.value) > 1}
+        protected = [value for value in values if self.tokenizer.count_tokens(value) <= self.max_tokens]
+        pattern = "|".join(map(re.escape, sorted(protected, key=len, reverse=True)))
+        spans = [match.span() for match in re.finditer(pattern, text)] if protected else []
+
+        def align(offset: int) -> int:
+            # Starting exactly at a separator is valid; only advance offsets strictly inside it.
+            previous = bisect_left(spans, (offset, offset)) - 1
+            return max(offset, spans[previous][1]) if previous >= 0 else offset
+
+        return align
+
+    def _separator_end(self, text: str, start: int, end: int, limit: int, align: Callable[[int], int]) -> int:
+        for separator in self.separators:
+            value = separator.value
+            if not value:
+                continue
+            stop = limit + len(value) if separator.is_prefix else limit
+            position = text.rfind(value, end, stop)
+            if position == -1:
+                continue
+            boundary = position if separator.is_prefix else position + len(value)
+            if boundary <= end or boundary != align(boundary):
+                continue
+            if self.tokenizer.count_tokens(text[start:boundary]) <= self.max_tokens:
+                return boundary
+        return limit
+
+    @staticmethod
+    def _fitting_length(available: int, estimate: int, fits: Callable[[int], bool]) -> int:
+        # Only return a tested length. Token counts need not increase at every character.
+        low, high = 0, min(available, estimate)
+        while fits(high):
+            low = high
+            if high == available:
+                return high
+            high = min(available, high * 2)
+        while high - low > 1:
+            middle = (low + high) // 2
+            if fits(middle):
+                low = middle
+            else:
+                high = middle
+        return low
 
     def _chunk_recursively(self, chunk: str, current_separator: ChunkSeparator | None = None) -> list[str]:
         token_count = self.tokenizer.count_tokens(chunk)
