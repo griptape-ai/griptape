@@ -7,9 +7,10 @@ from pydantic import create_model
 from griptape.artifacts import ActionArtifact, ListArtifact, TextArtifact
 from griptape.artifacts.error_artifact import ErrorArtifact
 from griptape.artifacts.json_artifact import JsonArtifact
-from griptape.common import ToolAction
+from griptape.common import ActionResultMessageContent, PromptStack, ToolAction
 from griptape.structures import Agent
 from griptape.tasks import ActionsSubtask, PromptTask, ToolkitTask
+from tests.mocks.mock_prompt_driver import MockPromptDriver
 from tests.mocks.mock_tool.tool import MockTool
 from tests.mocks.mock_tool_pydantic.tool import MockToolPydantic
 
@@ -269,6 +270,42 @@ class TestActionsSubtask:
 
         assert isinstance(subtask.output, ErrorArtifact)
         assert "Activity input JSON validation error" in subtask.output.value
+
+    def test_sibling_not_executed_when_a_parallel_call_fails_validation(self):
+        # One valid call and one invalid call in the same turn. The valid sibling
+        # must not be run, and must not be given the other call's validation error
+        # when results are added to the prompt stack (issue #2481).
+        valid = ActionArtifact(ToolAction(tag="call-1", name="MockTool", path="test", input={"test": "value"}))
+        invalid = ActionArtifact(ToolAction(tag="call-2", name="MockTool", path="test", input={"test1234": "value"}))
+        task = PromptTask(tools=[MockTool()], prompt_driver=MockPromptDriver(use_native_tools=True))
+        Agent().add_task(task)
+        subtask = task.add_subtask(ActionsSubtask(ListArtifact([valid, invalid])))
+        subtask.run()
+
+        assert isinstance(subtask.output, ErrorArtifact)
+        assert "Activity input JSON validation error" in subtask.output.value
+
+        valid_action = next(action for action in subtask.actions if action.tag == "call-1")
+        invalid_action = next(action for action in subtask.actions if action.tag == "call-2")
+
+        assert isinstance(valid_action.output, ErrorArtifact)
+        assert "Not executed: another action in the same turn failed input validation" in valid_action.output.value
+        assert "Activity input JSON validation error" not in valid_action.output.value
+
+        assert isinstance(invalid_action.output, ErrorArtifact)
+        assert "Activity input JSON validation error" in invalid_action.output.value
+
+        stack = PromptStack()
+        subtask.add_to_prompt_stack(stack)
+        results = {
+            content.action.tag: content.artifact
+            for message in stack.user_messages
+            for content in message.content
+            if isinstance(content, ActionResultMessageContent)
+        }
+        assert "Not executed: another action in the same turn failed input validation" in results["call-1"].value
+        assert "Activity input JSON validation error" not in results["call-1"].value
+        assert "Activity input JSON validation error" in results["call-2"].value
 
     def test_execute_tool_exception(self):
         valid_input = TextArtifact(
