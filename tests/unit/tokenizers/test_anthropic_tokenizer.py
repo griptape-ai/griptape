@@ -34,8 +34,11 @@ class TestAnthropicTokenizer:
         ],
         indirect=["tokenizer"],
     )
-    def test_token_count(self, tokenizer, expected):
+    def test_token_count(self, tokenizer, expected, mock_client):
         assert tokenizer.count_tokens("foo bar huzzah") == expected
+        mock_client.return_value.beta.messages.count_tokens.assert_called_once_with(
+            model=tokenizer.model, messages=[{"role": "user", "content": "foo bar huzzah"}]
+        )
 
     @pytest.mark.parametrize(
         ("tokenizer", "expected"),

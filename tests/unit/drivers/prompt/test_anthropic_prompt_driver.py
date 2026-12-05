@@ -1,5 +1,7 @@
+import inspect
 from unittest.mock import Mock
 
+import anthropic
 import pytest
 from schema import Schema
 
@@ -345,7 +347,7 @@ class TestAnthropicPromptDriver:
             stop_sequences=[],
             model=driver.model,
             max_tokens=1000,
-            temperature=0.1,
+            extra_body={"temperature": 0.1},
             **{"system": "system-input"} if prompt_stack.system_messages else {},
             **{
                 "tools": self.ANTHROPIC_TOOLS if use_native_tools else {},
@@ -390,7 +392,7 @@ class TestAnthropicPromptDriver:
             stop_sequences=[],
             model=driver.model,
             max_tokens=1000,
-            temperature=0.1,
+            extra_body={"temperature": 0.1},
             stream=True,
             **{"system": "system-input"} if prompt_stack.system_messages else {},
             **{
@@ -438,9 +440,8 @@ class TestAnthropicPromptDriver:
 
         # Then
         call_kwargs = mock_client.return_value.messages.create.call_args
-        assert call_kwargs.kwargs["top_p"] == 0.9
-        assert call_kwargs.kwargs["top_k"] == 100
-        assert "temperature" not in call_kwargs.kwargs
+        assert call_kwargs.kwargs["extra_body"] == {"top_p": 0.9, "top_k": 100}
+        assert not {"temperature", "top_p", "top_k"} & call_kwargs.kwargs.keys()
 
     def test_try_run_without_top_p_and_top_k(self, mock_client, prompt_stack, messages):
         # Given
@@ -454,9 +455,20 @@ class TestAnthropicPromptDriver:
 
         # Then
         call_kwargs = mock_client.return_value.messages.create.call_args
-        assert "top_p" not in call_kwargs.kwargs
-        assert "top_k" not in call_kwargs.kwargs
-        assert call_kwargs.kwargs["temperature"] == 0.1
+        assert call_kwargs.kwargs["extra_body"] == {"temperature": 0.1}
+        assert not {"temperature", "top_p", "top_k"} & call_kwargs.kwargs.keys()
+
+    def test_try_run_merges_sampling_params_with_extra_body_from_extra_params(self, mock_client, prompt_stack):
+        driver = AnthropicPromptDriver(
+            model="claude-haiku-4-5",
+            api_key="api-key",
+            extra_params={"extra_body": {"temperature": 0.5, "foo": "bar"}},
+        )
+
+        driver.try_run(prompt_stack)
+
+        call_kwargs = mock_client.return_value.messages.create.call_args
+        assert call_kwargs.kwargs["extra_body"] == {"temperature": 0.5, "foo": "bar"}
 
     def test_verify_structured_output_strategy(self):
         assert AnthropicPromptDriver(model="foo", structured_output_strategy="tool")
@@ -547,6 +559,7 @@ class TestAnthropicPromptDriver:
         assert "temperature" not in call_kwargs.kwargs
         assert "top_p" not in call_kwargs.kwargs
         assert "top_k" not in call_kwargs.kwargs
+        assert "extra_body" not in call_kwargs.kwargs
 
     @pytest.mark.parametrize("model", ["claude-sonnet-4-6", "claude-haiku-4-5", "claude-opus-4-6"])
     def test_try_run_sends_sampling_params_for_supported_models(self, model, mock_client, prompt_stack, messages):
@@ -558,8 +571,10 @@ class TestAnthropicPromptDriver:
 
         # Then
         call_kwargs = mock_client.return_value.messages.create.call_args
-        assert call_kwargs.kwargs["temperature"] == driver.temperature
-        assert call_kwargs.kwargs["top_k"] == 100
+        assert call_kwargs.kwargs["extra_body"] == {"temperature": driver.temperature, "top_k": 100}
+        # `anthropic.Anthropic` is mocked, so also check the call against the installed SDK's real signature:
+        # anthropic>=1.0 has no `temperature`, `top_p` or `top_k` arguments.
+        inspect.signature(anthropic.resources.messages.Messages.create).bind(None, **call_kwargs.kwargs)
 
     @pytest.mark.parametrize(
         ("model", "expected_tool_choice"),
