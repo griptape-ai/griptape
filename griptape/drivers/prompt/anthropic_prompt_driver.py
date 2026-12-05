@@ -142,17 +142,21 @@ class AnthropicPromptDriver(BasePromptDriver):
             sampling_params = {"temperature": self.temperature}
         else:
             sampling_params = {}
+        if self.top_k is not None and self.supports_top_k:
+            sampling_params["top_k"] = self.top_k
 
         params = {
             "model": self.model,
             "stop_sequences": self.tokenizer.stop_sequences,
             "max_tokens": self.max_tokens,
             "messages": messages,
-            **sampling_params,
-            **({"top_k": self.top_k} if self.top_k is not None and self.supports_top_k else {}),
             **({"system": system_message} if system_message else {}),
             **self.extra_params,
         }
+        if sampling_params:
+            # anthropic>=1.0 no longer takes the sampling parameters as keyword arguments, so they go in
+            # the request body, which works with every SDK version. An `extra_body` from `extra_params` wins.
+            params["extra_body"] = {**sampling_params, **params.get("extra_body", {})}
 
         if prompt_stack.tools and self.use_native_tools:
             params["tool_choice"] = self.tool_choice
