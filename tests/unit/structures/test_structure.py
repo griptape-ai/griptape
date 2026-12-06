@@ -202,6 +202,21 @@ class TestStructure:
         assert isinstance(events[-1], FinishTaskEvent)
         assert agent._event_queue.empty()
 
+    def test_discard_stale_error_marker_keeps_events(self):
+        from unittest.mock import Mock
+
+        agent = Agent()
+        first = Mock()
+        second = Mock()
+        for item in (None, first, None, second):
+            agent._event_queue.put(item)
+
+        agent._discard_stale_error_marker()
+
+        assert agent._event_queue.get_nowait() is first
+        assert agent._event_queue.get_nowait() is second
+        assert agent._event_queue.empty()
+
     def test_run_stream_custom_event_types(self):
         from griptape.events import EventBus, FinishPromptEvent, StartPromptEvent, StartStructureRunEvent
 
