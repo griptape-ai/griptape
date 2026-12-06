@@ -136,14 +136,15 @@ class AnthropicPromptDriver(BasePromptDriver):
         system_messages = prompt_stack.system_messages
         system_message = system_messages[0].to_text() if system_messages else None
 
-        if self.top_p is not None and self.supports_top_p:
-            sampling_params = {"top_p": self.top_p}
-        elif self.supports_temperature:
-            sampling_params = {"temperature": self.temperature}
-        else:
-            sampling_params = {}
-        if self.top_k is not None and self.supports_top_k:
-            sampling_params["top_k"] = self.top_k
+        sampling_params = {}
+        # anthropic>=2.0 sends API version 2026-10-21, which rejects the sampling parameters on every model.
+        if anthropic_utils.api_version_accepts_sampling_params(self.client):
+            if self.top_p is not None and self.supports_top_p:
+                sampling_params["top_p"] = self.top_p
+            elif self.supports_temperature:
+                sampling_params["temperature"] = self.temperature
+            if self.top_k is not None and self.supports_top_k:
+                sampling_params["top_k"] = self.top_k
 
         params = {
             "model": self.model,
