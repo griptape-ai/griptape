@@ -561,6 +561,21 @@ class TestAnthropicPromptDriver:
         assert "top_k" not in call_kwargs.kwargs
         assert "extra_body" not in call_kwargs.kwargs
 
+    @pytest.mark.parametrize(("api_version", "expected"), [("2023-06-01", True), ("2026-10-21", False)])
+    def test_try_run_sends_sampling_params_only_on_api_versions_that_accept_them(
+        self, api_version, expected, mock_client, prompt_stack
+    ):
+        # anthropic>=2.0 sends API version 2026-10-21, which rejects temperature, top_p and top_k on every
+        # model, also through `extra_body`.
+        mock_client.return_value.default_headers = {"anthropic-version": api_version}
+        driver = AnthropicPromptDriver(model="claude-haiku-4-5", api_key="api-key", top_k=100)
+
+        driver.try_run(prompt_stack)
+
+        call_kwargs = mock_client.return_value.messages.create.call_args
+        assert ("extra_body" in call_kwargs.kwargs) == expected
+        assert not {"temperature", "top_p", "top_k"} & call_kwargs.kwargs.keys()
+
     @pytest.mark.parametrize("model", ["claude-sonnet-4-6", "claude-haiku-4-5", "claude-opus-4-6"])
     def test_try_run_sends_sampling_params_for_supported_models(self, model, mock_client, prompt_stack, messages):
         # Given
