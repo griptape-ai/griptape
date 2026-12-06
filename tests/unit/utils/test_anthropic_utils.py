@@ -96,3 +96,27 @@ class TestAnthropicUtils:
     )
     def test_supports_forced_tool_choice(self, model, expected):
         assert anthropic_utils.supports_forced_tool_choice(model) == expected
+
+    @pytest.mark.parametrize(
+        ("headers", "expected"),
+        [
+            ({"anthropic-version": "2023-06-01"}, True),
+            ({"anthropic-version": "2026-10-21"}, False),
+            ({"anthropic-version": "2027-01-01"}, False),
+            ({}, True),
+        ],
+    )
+    def test_api_version_accepts_sampling_params(self, mocker, headers, expected):
+        client = mocker.Mock(default_headers=headers)
+
+        assert anthropic_utils.api_version_accepts_sampling_params(client) == expected
+
+    def test_api_version_accepts_sampling_params_with_real_client(self):
+        anthropic = pytest.importorskip("anthropic")
+        client = anthropic.Anthropic(api_key="api-key")
+
+        # anthropic>=2.0 sends API version 2026-10-21 by default.
+        expected = int(anthropic.__version__.split(".")[0]) < 2
+        assert anthropic_utils.api_version_accepts_sampling_params(client) == expected
+        overridden = anthropic.Anthropic(api_key="api-key", default_headers={"anthropic-version": "2023-06-01"})
+        assert anthropic_utils.api_version_accepts_sampling_params(overridden)
