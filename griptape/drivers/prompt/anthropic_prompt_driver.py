@@ -134,7 +134,7 @@ class AnthropicPromptDriver(BasePromptDriver):
         messages = self.__to_anthropic_messages([i for i in prompt_stack.messages if not i.is_system()])
 
         system_messages = prompt_stack.system_messages
-        system_message = system_messages[0].to_text() if system_messages else None
+        system_message = "\n\n".join(message.to_text() for message in system_messages) or None
 
         if self.top_p is not None and self.supports_top_p:
             sampling_params = {"top_p": self.top_p}
