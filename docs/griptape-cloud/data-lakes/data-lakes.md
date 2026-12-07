@@ -4,11 +4,11 @@ Data Lakes provide a cloud storage solution integrated into Griptape Cloud. Comp
 
 ## Buckets
 
-You can [create a Bucket in the Griptape Cloud console](https://cloud.griptape.ai/buckets/create).
+Create a Bucket with the [API](../api/api-reference.md): `POST /api/buckets` with the Bucket's `name`.
 
 ## Assets
 
-You can create Assets in the Griptape Cloud console inside of [a specific Bucket](https://cloud.griptape.ai/buckets). File assets are uploaded via the 'Upload' button. Folder assets are created via the 'Create Folder' button.
+Create an Asset in a Bucket with `PUT /api/buckets/{bucket_id}/assets` and the Asset's `name`. To upload a file's contents, request an upload URL with `POST /api/buckets/{bucket_id}/asset-urls/{name}` and `"operation": "PUT"`, then `PUT` the file to the returned `url` with the returned `headers`. The GriptapeCloudFileManagerDriver does both steps when it saves a file. A folder is an Asset whose name ends in `/`.
 
 ### Asset Aliases
 
