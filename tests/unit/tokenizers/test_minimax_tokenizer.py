@@ -15,6 +15,7 @@ class TestMinimaxTokenizer:
     @pytest.mark.parametrize(
         ("model", "context_window", "max_output_tokens"),
         [
+            ("MiniMax-M4", 1_000_000, 262_144),
             ("MiniMax-M3.1-Flash", 1_000_000, 524_288),
             ("MiniMax-M3", 1_000_000, 524_288),
         ],

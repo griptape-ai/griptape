@@ -7,7 +7,7 @@ from tests.unit.drivers.prompt.test_openai_chat_prompt_driver import TestOpenAiC
 
 
 class TestMinimaxPromptDriver(TestOpenAiChatPromptDriverFixtureMixin):
-    @pytest.mark.parametrize("model", ["MiniMax-M3.1-Flash", "MiniMax-M3", "custom-model"])
+    @pytest.mark.parametrize("model", ["MiniMax-M4", "MiniMax-M3.1-Flash", "MiniMax-M3", "custom-model"])
     def test_init(self, model):
         assert MinimaxPromptDriver(api_key="foo", model=model)
 
@@ -45,7 +45,7 @@ class TestMinimaxPromptDriver(TestOpenAiChatPromptDriverFixtureMixin):
         assert params["extra_body"] == {"thinking": {"type": thinking}}
         assert "reasoning_effort" not in params
 
-    @pytest.mark.parametrize("model", ["MiniMax-M3.1-Flash", "MiniMax-M3"])
+    @pytest.mark.parametrize("model", ["MiniMax-M4", "MiniMax-M3.1-Flash", "MiniMax-M3"])
     def test_video_input(self, model):
         driver = MinimaxPromptDriver(api_key="foo", model=model)
         prompt_stack = PromptStack()

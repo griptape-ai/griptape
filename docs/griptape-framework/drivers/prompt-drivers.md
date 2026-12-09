@@ -372,7 +372,7 @@ The [GrokPromptDriver](../../reference/griptape/drivers/prompt/grok_prompt_drive
 
 ### MiniMax
 
-The [MinimaxPromptDriver](../../reference/griptape/drivers/prompt/minimax_prompt_driver.md) connects to the [MiniMax OpenAI-compatible API](https://platform.minimax.io/docs/api-reference/text-chat-openai). It supports `MiniMax-M3.1-Flash` and `MiniMax-M3`, defaults to `MiniMax-M3.1-Flash`, and uses the global endpoint by default. Both models have a 1,000,000-token context window and a maximum output of 524,288 tokens:
+The [MinimaxPromptDriver](../../reference/griptape/drivers/prompt/minimax_prompt_driver.md) connects to the [MiniMax OpenAI-compatible API](https://platform.minimax.io/docs/api-reference/text-chat-openai). The driver uses the global endpoint and `MiniMax-M3.1-Flash` by default. Set `model="MiniMax-M4"` to use M4 with a 1,000,000-token context window and up to 262,144 output tokens. `MiniMax-M3.1-Flash` and `MiniMax-M3` retain their existing token limits.
 
 ```python
 import os
