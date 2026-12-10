@@ -8,4 +8,4 @@ Store files in [Data Lakes](data-lakes/data-lakes.md) and access them from your 
 
 ## APIs
 
-All of our features can be called via API with a [Griptape Cloud API Key](https://cloud.griptape.ai/configuration/api-keys). See the [API Reference](api/api-reference.md) for detailed information.
+All of our features can be called via API with a Griptape Cloud API Key, which you can create in [Griptape Nodes](https://app.nodes.griptape.ai). See the [API Reference](api/api-reference.md) for detailed information.
