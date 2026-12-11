@@ -35,10 +35,9 @@ class AnthropicTokenizer(BaseTokenizer):
     )
 
     def count_tokens(self, text: str | list[BetaMessageParam]) -> int:
-        types = import_optional_dependency("anthropic.types.beta")
-
         # TODO: Refactor all Tokenizers to support Prompt Stack as an input.
-        messages = [types.BetaMessageParam(role="user", content=text)] if isinstance(text, str) else text
+        # A plain dict: anthropic>=2.0 made `BetaMessageParam` a Union, which can't be called.
+        messages: list[BetaMessageParam] = [{"role": "user", "content": text}] if isinstance(text, str) else text
 
         usage = self.client.beta.messages.count_tokens(
             model=self.model,
