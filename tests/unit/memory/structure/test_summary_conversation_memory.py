@@ -114,3 +114,13 @@ class TestSummaryConversationMemory:
         assert restored_memory.summary_index == 2
         assert restored_memory.meta["summary"] == "test summary"
         assert restored_memory.meta["summary_index"] == 2
+
+    def test_max_runs_keeps_unsummarized_runs(self):
+        memory = SummaryConversationMemory(offset=1, max_runs=3)
+
+        for i in range(1, 6):
+            memory.add_run(Run(input=TextArtifact(f"q{i}"), output=TextArtifact(f"a{i}")))
+
+        assert [run.input.value for run in memory.runs] == ["q3", "q4", "q5"]
+        assert memory.summary_index == 2
+        assert [run.input.value for run in memory.unsummarized_runs()] == ["q5"]

@@ -93,6 +93,13 @@ class SummaryConversationMemory(BaseConversationMemory):
             self.summary = self.summarize_runs(self.summary, runs_to_summarize)
             self.summary_index = 1 + self.runs.index(runs_to_summarize[-1])
 
+    def after_add_run(self) -> None:
+        # summary_index counts from the start of runs, so it has to move back by however many runs max_runs drops.
+        if self.max_runs:
+            dropped = max(0, len(self.runs) - self.max_runs)
+            self.summary_index = max(0, self.summary_index - dropped)
+        super().after_add_run()
+
     def summarize_runs(self, previous_summary: str | None, runs: list[Run]) -> str | None:
         try:
             if len(runs) > 0:
