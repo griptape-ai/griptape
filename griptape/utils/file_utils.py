@@ -4,6 +4,7 @@ import csv
 import io
 import json
 import mimetypes
+from pathlib import Path
 
 import filetype
 
@@ -38,6 +39,9 @@ def get_mime_type(file_path_or_bytes: str | bytes) -> str:
             return "application/octet-stream"
         return filetype_guess.mime
     type_, _ = mimetypes.guess_type(file_path_or_bytes)
+    # Windows may associate .csv with Excel. Keep this override local to Griptape.
+    if type_ == "application/vnd.ms-excel" and Path(file_path_or_bytes).suffix.lower() == ".csv":
+        return "text/csv"
     if type_ is None:
         return "application/octet-stream"
     return type_
