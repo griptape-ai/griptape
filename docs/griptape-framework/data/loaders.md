@@ -39,6 +39,10 @@ Loads PDF files into [ListArtifact](../../griptape-framework/data/artifacts.md#l
 --8<-- "docs/griptape-framework/data/src/loaders_1.py"
 ```
 
+To extract embedded images, install the `loaders-image` extra alongside `loaders-pdf`
+and load the document with `PdfLoader(include_images=True)`. Each page's text is
+followed by its embedded [ImageArtifact](../../griptape-framework/data/artifacts.md#image)s.
+
 ### CSV
 
 Loads CSV files into [ListArtifact](../../griptape-framework/data/artifacts.md#list)s, where each element is a [TextArtifact](../../griptape-framework/data/artifacts.md#text) containing a row of the CSV:
