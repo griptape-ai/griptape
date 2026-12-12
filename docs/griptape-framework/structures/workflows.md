@@ -39,6 +39,9 @@ Note that we use the `StructureVisualizer` to get a visual representation of the
 
 ![Workflow](https://mermaid.ink/img/Z3JhcGggVEQ7OwoJd29ybGQtLT4gc3RvcnkgJiBzY290dHkgJiBhbm5pZTsKCXNjb3R0eS0tPiBzdG9yeTsKCWFubmllLS0+IHN0b3J5Ow==)
 
+Use `StructureVisualizer(workflow, show_prompt_drivers=True).to_url()` to include each prompt task's driver and model.
+Dotted links connect prompt tasks to their tools. Tools with a prompt driver also show their driver and model.
+
 !!! Info
 
     Output edited for brevity
