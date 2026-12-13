@@ -69,6 +69,16 @@ The [NvidiaNimRerankDriver](../../reference/griptape/drivers/rerank/nvidia_nim_r
     --8<-- "docs/griptape-framework/drivers/src/nvidia_nim_rerank_driver.py"
     ```
 
+### AssetFeed
+
+The [AssetFeedRerankDriver](../../reference/griptape/drivers/rerank/assetfeed_rerank_driver.md) uses the [AssetFeed reranker](https://assetfeed.com/models/reranker?utm_source=griptape-ai-griptape&utm_medium=integration). It reads the API key from the `ASSETFEED_API_KEY` environment variable. A request takes up to 100 documents.
+
+=== "Code"
+
+    ```python
+    --8<-- "docs/griptape-framework/drivers/src/assetfeed_rerank_driver.py"
+    ```
+
 ### Voyage AI
 
 !!! info

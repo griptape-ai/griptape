@@ -190,6 +190,20 @@ The [NvidiaNimEmbeddingDriver](../../reference/griptape/drivers/embedding/nvidia
 
     The Nvidia NIM API is OpenAI compatible, except for a single parameter: `input_type`. This parameter is controlled by the keyword argument `vector_operation` when calling the driver `embed` methods.
 
+### AssetFeed
+
+The [AssetFeedEmbeddingDriver](../../reference/griptape/drivers/embedding/assetfeed_embedding_driver.md) uses the [AssetFeed embeddings API](https://assetfeed.com/models/embeddings?utm_source=griptape-ai-griptape&utm_medium=integration). It reads the API key from the `ASSETFEED_API_KEY` environment variable.
+
+!!! info
+
+    The API is OpenAI compatible and adds an `input_type` parameter. It is set from the keyword argument `vector_operation` when calling the driver `embed` methods: `query` for queries and `document` for `upsert`. The optional `dimensions` argument accepts 1024, 512 or 256.
+
+=== "Code"
+
+    ```python
+    --8<-- "docs/griptape-framework/drivers/src/assetfeed_embedding_driver.py"
+    ```
+
 ### Override Default Structure Embedding Driver
 
 Here is how you can override the Embedding Driver that is used by default in Structures.
