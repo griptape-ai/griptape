@@ -254,6 +254,20 @@ class TestMCPToolPagination:
 
         assert {activity.config["name"] for activity in tool.activities()} == {"add_numbers", "explode"}
 
+    def test_stops_at_the_page_cap(self, monkeypatch):
+        import griptape.tools.mcp.tool as mcp_tool_module
+
+        class EndlessPages(dict):
+            def __missing__(self, cursor: str | None) -> tuple[list[mcp_types.Tool], str]:
+                n = 1 if cursor is None else int(cursor.split("-")[1])
+                tool = mcp_types.Tool(name=f"tool_{n}", description="", input_schema={"type": "object"})
+                return ([tool], f"page-{n + 1}")
+
+        monkeypatch.setattr(mcp_tool_module, "MAX_TOOL_LIST_PAGES", 3)
+        tool = self._tool(EndlessPages())
+
+        assert {activity.config["name"] for activity in tool.activities()} == {"tool_1", "tool_2", "tool_3"}
+
 
 async def call_over_streamable_http(*, terminate_on_close: bool = True) -> dict:
     """Drives `create_session` against an in-process streamable HTTP server.

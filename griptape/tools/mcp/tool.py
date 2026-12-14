@@ -29,6 +29,9 @@ from .sessions import Connection, create_session
 
 logger = logging.getLogger(Defaults.logging_config.logger_name)
 
+# Upper bound on tools/list pages, so a server that never stops returning cursors cannot hang initialization.
+MAX_TOOL_LIST_PAGES = 1000
+
 if TYPE_CHECKING:
     from collections.abc import Callable
     from contextlib import _AsyncGeneratorContextManager
@@ -169,6 +172,11 @@ class MCPTool(BaseTool):
         while (cursor := response.next_cursor) is not None:
             if cursor in seen_cursors:
                 logger.warning("MCP server repeated tools/list cursor %r", cursor)
+                break
+            if len(seen_cursors) + 1 >= MAX_TOOL_LIST_PAGES:
+                logger.warning(
+                    "MCP tools/list returned more than %d pages, using the tools read so far", MAX_TOOL_LIST_PAGES
+                )
                 break
             seen_cursors.add(cursor)
             response = await session.list_tools(params=types.PaginatedRequestParams(cursor=cursor))
