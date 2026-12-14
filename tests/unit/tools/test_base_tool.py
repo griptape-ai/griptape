@@ -187,6 +187,23 @@ class TestBaseTool:
         action = ToolAction(input={}, name="", tag="")
         assert tool.run(tool.test_list_output, ActionsSubtask("foo"), action).to_text() == "foo\n\nbar"
 
+    def test_run_activity_without_output_memory(self):
+        tool = MockTool(output_memory={"test": [defaults.text_task_memory("Memory1")]})
+
+        result = tool.run(tool.test_list_output, ActionsSubtask("foo"), ToolAction(input={}, name="", tag=""))
+
+        assert result.to_text() == "foo\n\nbar"
+
+    def test_run_activity_with_output_memory(self):
+        tool = MockTool(output_memory={"test": [defaults.text_task_memory("Memory1")]})
+
+        result = tool.run(
+            tool.test, ActionsSubtask("foo"), ToolAction(input={"values": {"test": "foo"}}, name="", tag="")
+        )
+
+        assert "Memory1" in result.to_text()
+        assert "ack foo" not in result.to_text()
+
     def test_schema(self, tool):
         tool = MockTool()
 
