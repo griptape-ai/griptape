@@ -161,9 +161,9 @@ async def call_tool(_ctx, params: mcp_types.CallToolRequestParams) -> mcp_types.
 
 
 @asynccontextmanager
-async def memory_session():
+async def memory_session(list_tools_handler=list_tools):
     """Connects a ClientSession to an in-process MCP server over memory streams."""
-    server = Server("test-server", on_list_tools=list_tools, on_call_tool=call_tool)
+    server = Server("test-server", on_list_tools=list_tools_handler, on_call_tool=call_tool)
 
     async with (
         create_client_server_memory_streams() as (
@@ -217,6 +217,42 @@ class TestMCPToolSession:
 
         assert isinstance(artifact, ErrorArtifact)
         assert artifact.value == "boom"
+
+
+def paged_list_tools(pages: dict):
+    """A tools/list handler serving one page per cursor, as `{cursor: (tools, next_cursor)}`."""
+
+    async def handler(_ctx, params) -> mcp_types.ListToolsResult:
+        tools, next_cursor = pages[params.cursor if params else None]
+        return mcp_types.ListToolsResult(tools=tools, next_cursor=next_cursor)
+
+    return handler
+
+
+class TestMCPToolPagination:
+    def _tool(self, pages: dict) -> MCPTool:
+        class PagedMCPTool(MCPTool):
+            def _get_session(self):
+                return memory_session(paged_list_tools(pages))
+
+        connection: StdioConnection = {  # pyright: ignore[reportAssignmentType]
+            "transport": "stdio",
+            "command": "unused",
+            "args": [],
+        }
+        return PagedMCPTool(connection=connection)
+
+    def test_activities_include_every_tools_list_page(self):
+        add, explode = SERVER_TOOLS
+        tool = self._tool({None: ([add], "page-2"), "page-2": ([explode], None)})
+
+        assert {activity.config["name"] for activity in tool.activities()} == {"add_numbers", "explode"}
+
+    def test_stops_when_the_server_repeats_a_cursor(self):
+        add, explode = SERVER_TOOLS
+        tool = self._tool({None: ([add], "page-2"), "page-2": ([explode], "page-2")})
+
+        assert {activity.config["name"] for activity in tool.activities()} == {"add_numbers", "explode"}
 
 
 async def call_over_streamable_http(*, terminate_on_close: bool = True) -> dict:
