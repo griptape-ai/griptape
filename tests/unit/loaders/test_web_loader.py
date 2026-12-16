@@ -7,8 +7,11 @@ MAX_TOKENS = 50
 
 class TestWebLoader:
     @pytest.fixture(autouse=True)
-    def _mock_trafilatura_fetch_url(self, mocker):
-        mocker.patch("trafilatura.fetch_url", return_value="<html>foobar</html>")
+    def mock_fetch_url(self, mocker):
+        return mocker.patch(
+            "griptape.drivers.web_scraper.trafilatura_web_scraper_driver.TrafilaturaWebScraperDriver.fetch_url",
+            return_value="<html>foobar</html>",
+        )
 
     @pytest.fixture()
     def loader(self):
@@ -19,10 +22,10 @@ class TestWebLoader:
 
         assert "foobar" in artifact.value.lower()
 
-    def test_load_exception(self, mocker, loader):
-        mocker.patch("trafilatura.fetch_url", side_effect=Exception("error"))
+    def test_load_exception(self, mock_fetch_url, loader):
+        mock_fetch_url.side_effect = RuntimeError("error")
         source = "https://github.com/griptape-ai/griptape"
-        with pytest.raises(Exception, match="error"):
+        with pytest.raises(RuntimeError, match="error"):
             loader.load(source)
 
     def test_load_collection(self, loader):
