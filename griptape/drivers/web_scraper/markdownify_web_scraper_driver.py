@@ -12,19 +12,16 @@ from griptape.utils import import_optional_dependency
 
 @define
 class MarkdownifyWebScraperDriver(BaseWebScraperDriver):
-    """Driver to scrape a webpage and return the content in markdown format.
+    """Driver to convert HTML to Markdown.
 
-    As a prerequisite to using MarkdownifyWebScraperDriver, you need to install the browsers used by
-    playwright. You can do this by running: `poetry run playwright install`.
-    For more details about playwright, see https://playwright.dev/python/docs/library.
+    Browser fetching is disabled until all browser requests can be subject to the URL policy.
 
     Attributes:
         include_links: If `True`, the driver will include link urls in the markdown output.
         exclude_tags: Optionally provide custom tags to exclude from the scraped content.
         exclude_classes: Optionally provide custom classes to exclude from the scraped content.
         exclude_ids: Optionally provide custom ids to exclude from the scraped content.
-        timeout: Optionally provide a timeout in milliseconds for the page to continue loading after
-            the browser has emitted the "load" event.
+        timeout: Optional browser load delay in milliseconds. Currently unused.
     """
 
     DEFAULT_EXCLUDE_TAGS = ["script", "style", "head", "audio", "img", "picture", "source", "video"]
@@ -39,32 +36,7 @@ class MarkdownifyWebScraperDriver(BaseWebScraperDriver):
     timeout: int | None = field(default=None, kw_only=True)
 
     def fetch_url(self, url: str) -> str:
-        sync_playwright = import_optional_dependency("playwright.sync_api").sync_playwright
-
-        with sync_playwright() as p, p.chromium.launch(headless=True) as browser:
-            page = browser.new_page()
-
-            def skip_loading_images(route: Any) -> Any:
-                if route.request.resource_type == "image":
-                    return route.abort()
-                route.continue_()
-                return None
-
-            page.route("**/*", skip_loading_images)
-
-            page.goto(url)
-
-            # Some websites require a delay before the content is fully loaded
-            # even after the browser has emitted "load" event.
-            if self.timeout:
-                page.wait_for_timeout(self.timeout)
-
-            content = page.content()
-
-            if not content:
-                raise Exception("can't access URL")
-
-            return content
+        raise RuntimeError("Markdownify browser fetching is disabled. Use extract_page() with HTML instead.")
 
     def extract_page(self, page: str) -> TextArtifact:
         bs4 = import_optional_dependency("bs4")

@@ -2,6 +2,18 @@
 
 This document provides instructions for migrating your codebase to accommodate breaking changes introduced in new versions of Griptape.
 
+## 1.14.0 to 1.14.1
+
+### Web scraper network restrictions
+
+`MarkdownifyWebScraperDriver.fetch_url()` and `scrape_url()` now raise an error. If you already have HTML, use `MarkdownifyWebScraperDriver().extract_page(html)`. The Markdownify extra no longer installs Playwright.
+
+`TrafilaturaWebScraperDriver`, the default for `WebLoader` and `WebScraperTool`, now reaches public HTTP(S) destinations only. It rejects any hostname with a blocked DNS answer and connects to an approved IP on each redirect hop. The driver connects directly, ignores environment proxy settings, and rejects compressed responses. TLS certificate verification is enabled by default and a verification error ends the request. The explicit `no_ssl=True` option still disables TLS verification.
+
+On IPv6-only networks that use DNS64, IPv4-only sites may be unreachable if their synthesised addresses fall outside the driver's allowed IPv6 ranges.
+
+`ProxyWebScraperDriver` and custom drivers retain their own network behaviour. If you supply one to an agent tool, ensure its configuration enforces the destination policy on every request and redirect.
+
 ## 1.13.X to 1.14.X
 
 ### Jinja templates are rendered in a sandbox.

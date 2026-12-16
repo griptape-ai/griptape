@@ -73,11 +73,7 @@ drivers-embedding-google = ["google-genai>=1.73.1"]
 drivers-embedding-cohere = ["cohere>=5.11.2"]
 drivers-embedding-ollama = ["ollama>=0.4.1"]
 drivers-web-scraper-trafilatura = ["trafilatura>=2.0"]
-drivers-web-scraper-markdownify = [
-  "playwright>=1.42",
-  "beautifulsoup4>=4.12.3",
-  "markdownify>=1.0.0",
-]
+drivers-web-scraper-markdownify = ["beautifulsoup4>=4.12.3", "markdownify>=1.0.0"]
 drivers-web-search-duckduckgo = ["ddgs>=9.0.0"]
 drivers-web-search-tavily = ["tavily-python>=0.5.0"]
 drivers-web-search-exa = ["exa-py>=1.1.4"]
@@ -135,7 +131,6 @@ all = [
   "psycopg2-binary>=2.9.9",
   "google-genai>=1.73.1",
   "trafilatura>=2.0",
-  "playwright>=1.42",
   "beautifulsoup4>=4.12.3",
   "markdownify>=1.0.0",
   "voyageai>=0.2.1",

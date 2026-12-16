@@ -4,28 +4,28 @@ import pytest
 
 from griptape.drivers.web_scraper.markdownify_web_scraper_driver import MarkdownifyWebScraperDriver
 
+LINK_HTML = '<html><a href="foobar.com">foobar</a></html>'
+
 
 class TestMarkdownifyWebScraperDriver:
-    @pytest.fixture(autouse=True)
-    def mock_playwright(self, mocker):
-        return mocker.patch("playwright.sync_api.sync_playwright").return_value
+    @pytest.mark.parametrize("url", ["https://example.com/", "file:///tmp/example.html"])
+    def test_fetch_url_fails_before_importing_playwright(self, mocker, url):
+        import_optional = mocker.patch(
+            "griptape.drivers.web_scraper.markdownify_web_scraper_driver.import_optional_dependency"
+        )
+        driver = MarkdownifyWebScraperDriver()
 
-    @pytest.fixture(autouse=True)
-    def mock_content(self, mock_playwright):
-        mock_content = mock_playwright.__enter__.return_value.chromium.launch.return_value.__enter__.return_value.new_page.return_value.content
-        mock_content.return_value = '<html><a href="foobar.com">foobar</a></html>'
-        return mock_content
+        with pytest.raises(RuntimeError, match="browser fetching is disabled"):
+            driver.fetch_url(url)
 
-    @pytest.fixture()
-    def web_scraper(self):
-        return MarkdownifyWebScraperDriver()
+        import_optional.assert_not_called()
 
-    def test_scrape_url(self, web_scraper):
-        artifact = web_scraper.scrape_url("https://example.com/")
+    def test_extract_page(self):
+        artifact = MarkdownifyWebScraperDriver().extract_page(LINK_HTML)
         assert artifact.value == "[foobar](foobar.com)"
 
-    def test_scrape_url_whitespace(self, web_scraper, mock_content):
-        mock_content.return_value = dedent(
+    def test_extract_page_whitespace(self):
+        html = dedent(
             """\
             <html>
                 \t<br><br>
@@ -46,45 +46,29 @@ class TestMarkdownifyWebScraperDriver:
             </html>
             """
         )
-        artifact = web_scraper.scrape_url("https://example.com/")
+        artifact = MarkdownifyWebScraperDriver().extract_page(html)
         assert artifact.value == "foo\n---\n\n* bar:\n  + baz\n  + baz\n\n  + baz"
 
-    def test_scrape_url_no_excludes(self):
-        web_scraper = MarkdownifyWebScraperDriver(exclude_tags=[], exclude_classes=[], exclude_ids=[])
-        artifact = web_scraper.scrape_url("https://example.com/")
+    def test_extract_page_no_excludes(self):
+        driver = MarkdownifyWebScraperDriver(exclude_tags=[], exclude_classes=[], exclude_ids=[])
+        artifact = driver.extract_page(LINK_HTML)
         assert artifact.value == "[foobar](foobar.com)"
 
-    def test_scrape_url_exclude_links(self):
-        web_scraper = MarkdownifyWebScraperDriver(include_links=False)
-        artifact = web_scraper.scrape_url("https://example.com/")
+    def test_extract_page_exclude_links(self):
+        artifact = MarkdownifyWebScraperDriver(include_links=False).extract_page(LINK_HTML)
         assert artifact.value == "foobar"
 
-    def test_scrape_url_exclude_tags(self, mock_content):
-        mock_content.return_value = "<html><pow>pow</pow><wow>wow</wow></html>"
-        web_scraper = MarkdownifyWebScraperDriver(exclude_tags=["wow"], exclude_classes=[], exclude_ids=[])
-        artifact = web_scraper.scrape_url("https://example.com/")
+    def test_extract_page_exclude_tags(self):
+        driver = MarkdownifyWebScraperDriver(exclude_tags=["wow"], exclude_classes=[], exclude_ids=[])
+        artifact = driver.extract_page("<html><pow>pow</pow><wow>wow</wow></html>")
         assert artifact.value == "pow"
 
-    def test_scrape_url_exclude_classes(self, mock_content):
-        mock_content.return_value = '<html><pow>pow</pow><wow class="now">wow</wow></html>'
-        web_scraper = MarkdownifyWebScraperDriver(exclude_tags=[], exclude_classes=["now"], exclude_ids=[])
-        artifact = web_scraper.scrape_url("https://example.com/")
+    def test_extract_page_exclude_classes(self):
+        driver = MarkdownifyWebScraperDriver(exclude_tags=[], exclude_classes=["now"], exclude_ids=[])
+        artifact = driver.extract_page('<html><pow>pow</pow><wow class="now">wow</wow></html>')
         assert artifact.value == "pow"
 
-    def test_scrape_url_exclude_ids(self, mock_content):
-        mock_content.return_value = '<html><pow>pow</pow><wow id="cow">wow</wow></html>'
-        web_scraper = MarkdownifyWebScraperDriver(exclude_tags=[], exclude_classes=[], exclude_ids=["cow"])
-        artifact = web_scraper.scrape_url("https://example.com/")
+    def test_extract_page_exclude_ids(self):
+        driver = MarkdownifyWebScraperDriver(exclude_tags=[], exclude_classes=[], exclude_ids=["cow"])
+        artifact = driver.extract_page('<html><pow>pow</pow><wow id="cow">wow</wow></html>')
         assert artifact.value == "pow"
-
-    def test_scrape_url_raises_on_empty_string_from_playwright(self, web_scraper, mock_content):
-        mock_content.return_value = ""
-
-        with pytest.raises(Exception, match="can't access URL"):
-            web_scraper.scrape_url("https://example.com/")
-
-    def test_scrape_url_raises_on_none_from_playwright(self, web_scraper, mock_content):
-        mock_content.return_value = None
-
-        with pytest.raises(Exception, match="can't access URL"):
-            web_scraper.scrape_url("https://example.com/")

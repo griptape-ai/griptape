@@ -11,8 +11,11 @@ MAX_TOKENS = 50
 
 class TestTextLoaderRetrievalRagModule:
     @pytest.fixture(autouse=True)
-    def _mock_trafilatura_fetch_url(self, mocker):
-        mocker.patch("trafilatura.fetch_url", return_value="<html>foobar</html>")
+    def _mock_fetch_url(self, mocker):
+        mocker.patch(
+            "griptape.drivers.web_scraper.trafilatura_web_scraper_driver.TrafilaturaWebScraperDriver.fetch_url",
+            return_value="<html>foobar</html>",
+        )
 
     def test_run(self):
         embedding_driver = MockEmbeddingDriver()
@@ -23,4 +26,6 @@ class TestTextLoaderRetrievalRagModule:
             source="https://www.griptape.ai",
         )
 
-        assert module.run(RagContext(query="foo"))[0].value == "foobar"
+        artifacts = module.run(RagContext(query="foo"))
+
+        assert artifacts[0].value == "foobar"
