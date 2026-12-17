@@ -324,6 +324,26 @@ class TestAnthropicPromptDriver:
     def test_init(self):
         assert AnthropicPromptDriver(model="claude-3-haiku", api_key="1234")
 
+    def test_try_run_includes_all_system_messages(self, mock_client):
+        """Every system message is sent, including one added mid-conversation (#2496)."""
+        prompt_stack = PromptStack()
+        prompt_stack.add_system_message("You are a travel assistant. Answer briefly, in English.")
+        prompt_stack.add_user_message("Is the Paris-Lyon train running today?")
+        prompt_stack.add_assistant_message("Yes, all lines are running.")
+        prompt_stack.add_system_message("From now on, reply only in German.")
+        prompt_stack.add_user_message("Any delays expected later today?")
+
+        AnthropicPromptDriver(model="claude-3-haiku", api_key="api-key").try_run(prompt_stack)
+
+        kwargs = mock_client.return_value.messages.create.call_args.kwargs
+        system = kwargs["system"]
+        first = "You are a travel assistant. Answer briefly, in English."
+        second = "From now on, reply only in German."
+        assert first in system
+        assert second in system
+        assert system.index(first) < system.index(second)
+        assert [message["role"] for message in kwargs["messages"]] == ["user", "assistant", "user"]
+
     @pytest.mark.parametrize("use_native_tools", [True, False])
     @pytest.mark.parametrize("structured_output_strategy", ["tool", "rule", "foo"])
     def test_try_run(self, mock_client, prompt_stack, messages, use_native_tools, structured_output_strategy):
