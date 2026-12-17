@@ -184,7 +184,8 @@ class BaseTool(ActivityMixin, SerializableMixin, RunnableMixin["BaseTool"], ABC)
         super().after_run()
 
         if self.output_memory:
-            output_memories = self.output_memory[getattr(activity, "name")] or []  # noqa: B009
+            # An activity left out of output_memory keeps its output.
+            output_memories = self.output_memory.get(getattr(activity, "name")) or []  # noqa: B009
             for memory in output_memories:
                 value = memory.process_output(activity, subtask, value)
 
