@@ -117,6 +117,13 @@ class ActionsSubtask(BaseSubtask[ListArtifact | ErrorArtifact]):
         try:
             if any(isinstance(a.output, ErrorArtifact) for a in self.actions):
                 errors = [a.output.value for a in self.actions if isinstance(a.output, ErrorArtifact)]
+                skipped = ErrorArtifact(
+                    "Not executed: another action in the same turn failed input validation. "
+                    "Resend this call unchanged together with the corrected call."
+                )
+                for action in self.actions:
+                    if action.output is None:
+                        action.output = skipped
 
                 self.output = ErrorArtifact("\n\n".join(errors))
             else:
