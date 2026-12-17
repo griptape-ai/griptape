@@ -57,7 +57,11 @@ class BaseConversationMemory(SerializableMixin, ABC):
 
     def load_runs(self) -> list[Run]:
         runs, meta = self.conversation_memory_driver.load()
-        self.runs.extend(runs)
+        # Replace rather than append so autoload and a later load_runs()
+        # do not duplicate runs already held on the instance. An empty load
+        # leaves constructor- or deserialization-provided runs in place.
+        if runs:
+            self.runs = list(runs)
         self.meta = dict_merge(self.meta, meta)
 
         return self.runs
