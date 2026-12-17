@@ -96,3 +96,57 @@ class TestOpenAiImageGenerationDriver:
         driver.model = "dall-e-3"
         with pytest.raises(NotImplementedError):
             driver.try_image_variation(prompts=[], image=Mock(value=b"image data"))
+
+    @pytest.mark.parametrize("model", ["gpt-image-1", "gpt-image-1-mini", "gpt-image-1.5", "gpt-image-2"])
+    def test_try_text_to_image_gpt_image_params(self, model):
+        driver = OpenAiImageGenerationDriver(
+            model=model,
+            client=Mock(),
+            background="opaque",
+            moderation="low",
+            output_compression=50,
+            output_format="jpeg",
+        )
+        driver.client.images.generate.return_value = Mock(data=[Mock(b64_json=b"aW1hZ2UgZGF0YQ==")])
+
+        driver.try_text_to_image(prompts=["test prompt"])
+
+        kwargs = driver.client.images.generate.call_args.kwargs
+        assert "response_format" not in kwargs
+        assert kwargs["background"] == "opaque"
+        assert kwargs["moderation"] == "low"
+        assert kwargs["output_compression"] == 50
+        assert kwargs["output_format"] == "jpeg"
+
+    def test_try_text_to_image_dall_e_params(self):
+        driver = OpenAiImageGenerationDriver(model="dall-e-3", client=Mock(), style="vivid", output_format="jpeg")
+        driver.client.images.generate.return_value = Mock(data=[Mock(b64_json=b"aW1hZ2UgZGF0YQ==")])
+
+        driver.try_text_to_image(prompts=["test prompt"])
+
+        kwargs = driver.client.images.generate.call_args.kwargs
+        assert kwargs["response_format"] == "b64_json"
+        assert kwargs["style"] == "vivid"
+        assert "output_format" not in kwargs
+
+    @pytest.mark.parametrize("model", ["gpt-image-1", "gpt-image-1-mini", "gpt-image-1.5", "gpt-image-2"])
+    def test_try_image_inpainting_gpt_image_params(self, model):
+        driver = OpenAiImageGenerationDriver(model=model, client=Mock())
+        driver.client.images.edit.return_value = Mock(data=[Mock(b64_json=b"aW1hZ2UgZGF0YQ==")])
+
+        driver.try_image_inpainting(
+            prompts=["test prompt"],
+            image=Mock(value=b"image data"),
+            mask=Mock(value=b"mask data"),
+        )
+
+        kwargs = driver.client.images.edit.call_args.kwargs
+        assert kwargs["model"] == model
+        assert "response_format" not in kwargs
+
+    def test_try_image_inpainting_dall_e_3(self, driver):
+        driver.model = "dall-e-3"
+        with pytest.raises(NotImplementedError):
+            driver.try_image_inpainting(
+                prompts=["test prompt"], image=Mock(value=b"image data"), mask=Mock(value=b"mask data")
+            )
