@@ -32,13 +32,13 @@ class OpenAiImageGenerationDriver(BaseImageGenerationDriver):
         image_size: Size of the generated image. Must be one of the following, depending on the requested model:
             dall-e-2: [256x256, 512x512, 1024x1024]
             dall-e-3: [1024x1024, 1024x1792, 1792x1024]
-            gpt-image-1: [1024x1024, 1536x1024, 1024x1536, auto]
+            GPT Image models: [1024x1024, 1536x1024, 1024x1536, auto]
         response_format: The response format. Currently only supports 'b64_json' which will return
-            a base64 encoded image in a JSON object.
-        background: Optional and only supported for gpt-image-1. Can be either 'transparent', 'opaque', or 'auto'.
-        moderation: Optional and only supported for gpt-image-1. Can be either 'low' or 'auto'.
-        output_compression: Optional and only supported for gpt-image-1. Can be an integer between 0 and 100.
-        output_format: Optional and only supported for gpt-image-1. Can be either 'png' or 'jpeg'.
+            a base64 encoded image in a JSON object. Not sent for GPT Image models, which always return base64.
+        background: Optional and only supported for GPT Image models. Can be either 'transparent', 'opaque', or 'auto'.
+        moderation: Optional and only supported for GPT Image models. Can be either 'low' or 'auto'.
+        output_compression: Optional and only supported for GPT Image models. Can be an integer between 0 and 100.
+        output_format: Optional and only supported for GPT Image models. Can be either 'png' or 'jpeg'.
     """
 
     # These defaults were changed from openai.api_type, openai.api_version, and openai.organization
@@ -64,27 +64,27 @@ class OpenAiImageGenerationDriver(BaseImageGenerationDriver):
     response_format: Literal["b64_json"] = field(
         default="b64_json",
         kw_only=True,
-        metadata={"serializable": True, "model_denylist": ["gpt-image-1"]},
+        metadata={"serializable": True, "model_denylist": ["gpt-image"]},
     )
     background: Literal["transparent", "opaque", "auto"] | None = field(
         default=None,
         kw_only=True,
-        metadata={"serializable": True, "model_allowlist": ["gpt-image-1"]},
+        metadata={"serializable": True, "model_allowlist": ["gpt-image"]},
     )
     moderation: Literal["low", "auto"] | None = field(
         default=None,
         kw_only=True,
-        metadata={"serializable": True, "model_allowlist": ["gpt-image-1"]},
+        metadata={"serializable": True, "model_allowlist": ["gpt-image"]},
     )
     output_compression: int | None = field(
         default=None,
         kw_only=True,
-        metadata={"serializable": True, "model_allowlist": ["gpt-image-1"]},
+        metadata={"serializable": True, "model_allowlist": ["gpt-image"]},
     )
     output_format: Literal["png", "jpeg"] | None = field(
         default=None,
         kw_only=True,
-        metadata={"serializable": True, "model_allowlist": ["gpt-image-1"]},
+        metadata={"serializable": True, "model_allowlist": ["gpt-image"]},
     )
     _client: openai.OpenAI | None = field(default=None, kw_only=True, alias="client", metadata={"serializable": False})
     ignored_exception_types: tuple[type[Exception], ...] = field(
@@ -189,8 +189,11 @@ class OpenAiImageGenerationDriver(BaseImageGenerationDriver):
         mask: ImageArtifact,
         negative_prompts: list[str] | None = None,
     ) -> ImageArtifact:
+        if self.model == "dall-e-3":
+            raise NotImplementedError("Image inpainting does not support dall-e-3")
         prompt = ", ".join(prompts)
         response = self.client.images.edit(
+            model=self.model,
             prompt=prompt,
             image=image.value,
             mask=mask.value,
@@ -236,8 +239,8 @@ class OpenAiImageGenerationDriver(BaseImageGenerationDriver):
 
         Field will be added to the params dictionary if all conditions are met:
             - The field value is not None
-            - The model_allowlist is None or the model is in the allowlist
-            - The model_denylist is None or the model is not in the denylist
+            - The model_allowlist is None or the model starts with an allowlist entry
+            - The model_denylist is None or the model starts with no denylist entry
         """
         params = {}
 
@@ -249,8 +252,8 @@ class OpenAiImageGenerationDriver(BaseImageGenerationDriver):
 
             field_value = getattr(self, field_name, None)
 
-            allowlist_condition = model_allowlist is None or self.model in model_allowlist
-            denylist_condition = model_denylist is None or self.model not in model_denylist
+            allowlist_condition = model_allowlist is None or self.model.startswith(tuple(model_allowlist))
+            denylist_condition = model_denylist is None or not self.model.startswith(tuple(model_denylist))
 
             if field_value is not None and allowlist_condition and denylist_condition:
                 params[param_name] = field_value
