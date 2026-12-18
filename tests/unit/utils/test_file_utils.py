@@ -1,3 +1,5 @@
+import mimetypes
+
 import pytest
 
 from griptape.utils.file_utils import get_mime_type
@@ -7,6 +9,14 @@ class TestFileUtils:
     @pytest.fixture(params=["path_from_resource_path"])
     def create_source(self, request):
         return request.getfixturevalue(request.param)
+
+    def test_csv_path_and_bytes_agree_with_windows_excel_mapping(self, monkeypatch):
+        monkeypatch.setitem(mimetypes.types_map, ".csv", "application/vnd.ms-excel")
+        monkeypatch.setitem(mimetypes.types_map, ".xls", "application/vnd.ms-excel")
+
+        assert get_mime_type("orders.CSV") == get_mime_type(b"a,b\n1,2\n") == "text/csv"
+        assert get_mime_type("orders.xls") == "application/vnd.ms-excel"
+        assert mimetypes.guess_type("orders.csv")[0] == "application/vnd.ms-excel"
 
     @pytest.mark.parametrize(
         ("file_path_or_bytes", "expected"),
