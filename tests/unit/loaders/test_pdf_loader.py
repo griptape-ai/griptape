@@ -1,5 +1,9 @@
-import pytest
+from io import BytesIO
 
+import pytest
+from PIL import Image
+
+from griptape.artifacts import ImageArtifact, TextArtifact
 from griptape.loaders import PdfLoader
 
 
@@ -36,3 +40,22 @@ class TestPdfLoader:
             assert len(artifact) == 9
             assert artifact[0].value.startswith("Bitcoin: A Peer-to-Peer")
             assert artifact[-1].value.endswith('its applications," 1957.\n9')
+
+    def test_include_images(self):
+        pdf = BytesIO()
+        first = Image.new("L", (3, 2), 32)
+        second = Image.new("L", (2, 4), 96)
+        first.save(pdf, format="PDF", save_all=True, append_images=[second])
+        data = pdf.getvalue()
+
+        text_only = PdfLoader().parse(data)
+        assert [artifact.value for artifact in text_only] == ["", ""]
+
+        artifacts = PdfLoader(include_images=True).parse(data)
+        assert [type(artifact) for artifact in artifacts] == [TextArtifact, ImageArtifact, TextArtifact, ImageArtifact]
+        for artifact, expected in ((artifacts[1], first), (artifacts[3], second)):
+            assert isinstance(artifact, ImageArtifact)
+            assert artifact.format == "jpeg"
+            assert (artifact.width, artifact.height) == expected.size
+            with Image.open(BytesIO(artifact.value)) as image:
+                assert image.tobytes() == expected.tobytes()
