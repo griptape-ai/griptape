@@ -15,6 +15,15 @@ PASSWORD = ""
 
 
 class TestRedisConversationMemoryDriver:
+    def test_default_conversation_ids_are_unique(self):
+        first = RedisConversationMemoryDriver(host=HOST, port=PORT, index=INDEX)
+        second = RedisConversationMemoryDriver(host=HOST, port=PORT, index=INDEX)
+
+        assert first.conversation_id != second.conversation_id
+
+    def test_explicit_conversation_id(self, driver):
+        assert driver.conversation_id == CONVERSATION_ID
+
     @pytest.fixture(autouse=True)
     def _mock_redis(self, mocker):
         mocker.patch.object(redis.StrictRedis, "hset", return_value=None)
