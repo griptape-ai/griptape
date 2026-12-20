@@ -39,7 +39,7 @@ class RedisConversationMemoryDriver(BaseConversationMemoryDriver):
     db: int = field(kw_only=True, default=0, metadata={"serializable": True})
     password: str | None = field(default=None, kw_only=True, metadata={"serializable": False})
     index: str = field(kw_only=True, metadata={"serializable": True})
-    conversation_id: str = field(kw_only=True, default=uuid.uuid4().hex)
+    conversation_id: str = field(kw_only=True, factory=lambda: uuid.uuid4().hex)
 
     client: Redis = field(
         default=Factory(
