@@ -1,6 +1,7 @@
 from .base_tool import BaseTool
 from .base_image_generation_tool import BaseImageGenerationTool
 from .calculator.tool import CalculatorTool
+from .battle_training.tool import BattleTrainingTool
 from .web_search.tool import WebSearchTool
 from .web_scraper.tool import WebScraperTool
 from .sql.tool import SqlTool
@@ -29,6 +30,7 @@ __all__ = [
     "AudioTranscriptionTool",
     "BaseImageGenerationTool",
     "BaseTool",
+    "BattleTrainingTool",
     "CalculatorTool",
     "ComputerTool",
     "DateTimeTool",
