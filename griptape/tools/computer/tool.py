@@ -4,7 +4,7 @@ import logging
 import os
 import shutil
 import tempfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
 from attrs import Attribute, Factory, define, field
@@ -126,8 +126,6 @@ class ComputerTool(BaseTool):
             return ErrorArtifact(f"error executing command: {e}")
 
     def execute_code_in_container(self, filename: str, code: str) -> BaseArtifact:
-        container_file_path = os.path.join(self.container_workdir, filename)
-
         if self.local_workdir:
             tempdir = None
             local_workdir = self.local_workdir
@@ -135,10 +133,18 @@ class ComputerTool(BaseTool):
             tempdir = tempfile.TemporaryDirectory()
             local_workdir = tempdir.name
 
-        local_file_path = os.path.join(local_workdir, filename)
-
         try:
-            Path(local_file_path).write_text(code)
+            # Resolve symlinks too: code run in the container can create them in the mounted workdir.
+            resolved_workdir = Path(local_workdir).resolve()
+            local_file_path = (resolved_workdir / filename).resolve()
+            if not local_file_path.is_relative_to(resolved_workdir):
+                return ErrorArtifact(f"error executing code: filename {filename!r} is outside of the working directory")
+
+            local_file_path.write_text(code)
+            # The container is always Linux, even when the host is Windows.
+            container_file_path = PurePosixPath(
+                self.container_workdir, local_file_path.relative_to(resolved_workdir).as_posix()
+            )
 
             return self.execute_command_in_container(f"python {container_file_path}")
         except Exception as e:
