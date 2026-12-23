@@ -4,7 +4,7 @@ import logging
 import os
 import shutil
 import tempfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
 from attrs import Attribute, Factory, define, field
@@ -141,7 +141,8 @@ class ComputerTool(BaseTool):
                 return ErrorArtifact(f"error executing code: filename {filename!r} is outside of the working directory")
 
             local_file_path.write_text(code)
-            container_file_path = os.path.join(
+            # The container is always Linux, even when the host is Windows.
+            container_file_path = PurePosixPath(
                 self.container_workdir, local_file_path.relative_to(resolved_workdir).as_posix()
             )
 
