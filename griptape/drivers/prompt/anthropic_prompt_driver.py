@@ -136,23 +136,28 @@ class AnthropicPromptDriver(BasePromptDriver):
         system_messages = prompt_stack.system_messages
         system_message = system_messages[0].to_text() if system_messages else None
 
-        if self.top_p is not None and self.supports_top_p:
-            sampling_params = {"top_p": self.top_p}
-        elif self.supports_temperature:
-            sampling_params = {"temperature": self.temperature}
-        else:
-            sampling_params = {}
+        sampling_params = {}
+        # anthropic>=2.0 sends API version 2026-10-21, which rejects the sampling parameters on every model.
+        if anthropic_utils.api_version_accepts_sampling_params(self.client):
+            if self.top_p is not None and self.supports_top_p:
+                sampling_params["top_p"] = self.top_p
+            elif self.supports_temperature:
+                sampling_params["temperature"] = self.temperature
+            if self.top_k is not None and self.supports_top_k:
+                sampling_params["top_k"] = self.top_k
 
         params = {
             "model": self.model,
             "stop_sequences": self.tokenizer.stop_sequences,
             "max_tokens": self.max_tokens,
             "messages": messages,
-            **sampling_params,
-            **({"top_k": self.top_k} if self.top_k is not None and self.supports_top_k else {}),
             **({"system": system_message} if system_message else {}),
             **self.extra_params,
         }
+        if sampling_params:
+            # anthropic>=1.0 no longer takes the sampling parameters as keyword arguments, so they go in
+            # the request body, which works with every SDK version. An `extra_body` from `extra_params` wins.
+            params["extra_body"] = {**sampling_params, **params.get("extra_body", {})}
 
         if prompt_stack.tools and self.use_native_tools:
             params["tool_choice"] = self.tool_choice

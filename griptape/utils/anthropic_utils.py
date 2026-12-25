@@ -1,10 +1,14 @@
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from griptape.drivers.prompt.base_prompt_driver import StructuredOutputStrategy
+
+# The API version that rejects the ``temperature``, ``top_p``, and ``top_k`` sampling parameters on
+# every model, also when they are sent through ``extra_body``. anthropic>=2.0 sends it by default.
+SAMPLING_PARAMS_REMOVED_API_VERSION = "2026-10-21"
 
 # Claude model families, and the minimum ``(major, minor)`` version within each family, that no
 # longer accept the ``temperature``, ``top_p``, and ``top_k`` sampling parameters. A model in one of
@@ -44,6 +48,16 @@ def supports_sampling_params(model: str) -> bool:
     is covered without a per-model change. A model whose minor version is absent is treated as ``.0``.
     """
     return not _is_at_or_above(model, SAMPLING_PARAMS_DEPRECATED_MIN_VERSIONS)
+
+
+def api_version_accepts_sampling_params(client: Any) -> bool:
+    """Whether the API version that ``client`` sends still accepts the sampling parameters.
+
+    The version is the client's ``anthropic-version`` header, so a version the user set through
+    ``default_headers`` counts too. A client without a readable version is assumed to send an older one.
+    """
+    version = getattr(client, "default_headers", {}).get("anthropic-version")
+    return not isinstance(version, str) or version < SAMPLING_PARAMS_REMOVED_API_VERSION
 
 
 def supports_forced_tool_choice(model: str) -> bool:
