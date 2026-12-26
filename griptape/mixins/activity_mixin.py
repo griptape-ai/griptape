@@ -12,6 +12,19 @@ from schema import Schema, SchemaError
 from griptape.utils.json_schema_utils import build_strict_schema
 
 
+def _fill_missing_values(params: object, validated: object) -> None:
+    """Copy defaults from validation while preserving explicitly supplied values."""
+    if isinstance(params, dict) and isinstance(validated, dict):
+        for key, value in validated.items():
+            if key in params:
+                _fill_missing_values(params[key], value)
+            else:
+                params[key] = value
+    elif isinstance(params, list) and isinstance(validated, list) and len(params) == len(validated):
+        for item, validated_item in zip(params, validated, strict=True):
+            _fill_missing_values(item, validated_item)
+
+
 @define(slots=False)
 class ActivityMixin:
     """Provides Tool Activity management functionality to Tools.
@@ -116,7 +129,8 @@ class ActivityMixin:
     def validate_activity_schema(self, activity_schema: Schema | type[BaseModel], params: dict) -> None:
         try:
             if isinstance(activity_schema, Schema):
-                activity_schema.validate(params)
+                validated = activity_schema.validate(params)
+                _fill_missing_values(params, validated)
             else:
                 activity_schema.model_validate(params)
         except (SchemaError, ValidationError) as e:

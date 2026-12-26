@@ -1,6 +1,6 @@
 import pytest
 from pydantic import BaseModel
-from schema import Literal, Optional
+from schema import Literal, Optional, Schema, Use
 
 from tests.mocks.mock_tool.tool import MockTool
 from tests.mocks.mock_tool_pydantic.tool import MockToolPydantic
@@ -31,6 +31,23 @@ class TestActivityMixin:
 
     def test_activity_with_no_schema(self, tool):
         assert tool.activity_schema(tool.test_no_schema) is None
+
+    def test_validate_activity_schema_nested_defaults(self, tool):
+        schema = Schema({"items": [{"label": Use(str.upper), Optional("count", default=1): int}]})
+        params = {"items": [{"label": "first"}, {"label": "second", "count": 0}]}
+
+        tool.validate_activity_schema(schema, params)
+
+        assert params == {"items": [{"label": "first", "count": 1}, {"label": "second", "count": 0}]}
+
+    def test_validate_activity_schema_pydantic_defaults(self, tool):
+        class Input(BaseModel):
+            count: int = 3
+
+        params = {}
+        tool.validate_activity_schema(Input, params)
+
+        assert params == {}
 
     def test_find_activity(self):
         tool = MockTool(test_field="hello", test_int=5, allowlist=["test"])
