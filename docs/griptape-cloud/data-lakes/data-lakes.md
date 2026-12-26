@@ -12,7 +12,17 @@ Create an Asset in a Bucket with `PUT /api/buckets/{bucket_id}/assets` and the A
 
 ### Asset Aliases
 
-A combination of an Asset's Bucket ID and Name, this field is a unique identifier for an Asset. Formatted as `<bucket_id>/<asset_name>`.
+An Asset alias identifies a file across Buckets. For example, a file named `reports/summary.txt` in Bucket `<bucket_id>` has the alias `<bucket_id>/reports/summary.txt`.
+
+The [Griptape Cloud File Manager Driver](../../griptape-framework/drivers/file-manager-drivers.md#griptape-cloud) selects the Bucket when you create the driver. Set `GT_CLOUD_API_KEY` and `GT_CLOUD_BUCKET_ID` in your environment. To read the example file as text, pass the path relative to the driver's working directory:
+
+```python
+from griptape.drivers.file_manager.griptape_cloud import GriptapeCloudFileManagerDriver
+
+driver = GriptapeCloudFileManagerDriver(workdir="/reports", encoding="utf-8")
+summary = driver.load_file("summary.txt")
+print(summary.value)
+```
 
 ### Asset Paths
 
