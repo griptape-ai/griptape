@@ -10,6 +10,7 @@ from griptape.artifacts.json_artifact import JsonArtifact
 from griptape.common import ToolAction
 from griptape.structures import Agent
 from griptape.tasks import ActionsSubtask, PromptTask, ToolkitTask
+from griptape.utils.decorators import activity
 from tests.mocks.mock_tool.tool import MockTool
 from tests.mocks.mock_tool_pydantic.tool import MockToolPydantic
 
@@ -208,6 +209,29 @@ class TestActionsSubtask:
         assert subtask.thought == "need to test"
         assert subtask.actions == []
 
+    @pytest.mark.parametrize(("params", "expected"), [({}, "default"), ({"test": ""}, "")])
+    def test_execute_tool_with_schema_default(self, params, expected):
+        class DefaultTool(MockTool):
+            @activity(
+                config={
+                    "description": "Echo input",
+                    "schema": schema.Schema({schema.Optional("test", default="default"): str}),
+                }
+            )
+            def echo(self, test: str) -> TextArtifact:
+                return TextArtifact(test)
+
+        tool = DefaultTool()
+        task = PromptTask(tools=[tool])
+        Agent().add_task(task)
+        action = ToolAction(tag="foo", name=tool.name, path="echo", input=params)
+        subtask = task.add_subtask(ActionsSubtask(ListArtifact([ActionArtifact(action)])))
+        subtask.run()
+
+        assert isinstance(subtask.output, ListArtifact)
+        assert isinstance(subtask.output.value[0], TextArtifact)
+        assert subtask.output.value[0].value == expected
+
     def test_execute_tool(self):
         valid_input = TextArtifact(
             "Thought: need to test\n"
@@ -237,6 +261,7 @@ class TestActionsSubtask:
                     ActionArtifact(ToolAction(tag="foo", name="MockTool", path="test", input={})),
                 ]
             ),
+            ListArtifact([ActionArtifact(ToolAction(tag="foo", name="MockTool", path="test", input={"test": 1}))]),
             ListArtifact(
                 [
                     ActionArtifact(
