@@ -1,8 +1,14 @@
+import base64
+from urllib.parse import unquote, urlsplit
+
 from griptape.artifacts import InfoArtifact, ListArtifact
+from griptape.drivers.prompt.dummy import DummyPromptDriver
+from griptape.drivers.prompt.ollama import OllamaPromptDriver
 from griptape.drivers.structure_run.local import LocalStructureRunDriver
 from griptape.structures import Agent, Pipeline, Workflow
 from griptape.tasks import PromptTask, StructureRunTask
 from griptape.tasks.branch_task import BranchTask
+from griptape.tools import DateTimeTool, QueryTool
 from griptape.utils import StructureVisualizer
 
 
@@ -122,3 +128,54 @@ class TestStructureVisualizer:
             result
             == "https://mermaid.ink/svg/Z3JhcGggVEQ7CglUYXNrMS0tPiBUYXNrMiAmIFRhc2szOwoJVGFzazItLT4gVGFzazMgJiBUYXNrNDsKCVRhc2szLS0+IFRhc2s0OwoJVGFzazQ7?theme=dark&bgColor=2b2b2b"
         )
+
+    def test_agent_prompt_drivers(self):
+        agent = Agent(
+            prompt_driver=OllamaPromptDriver(model="llama3.1"),
+            tools=[DateTimeTool(), QueryTool(prompt_driver=OllamaPromptDriver(model='local/"alpha" & beta'))],
+        )
+        visualizer = StructureVisualizer(agent, show_prompt_drivers=True, build_node_id=lambda _: "Agent")
+        diagram = self.decode_graph(visualizer.to_url())
+
+        assert 'Agent["Agent<br/>OllamaPromptDriver<br/>llama3.1"];' in diagram
+        assert 'Agent-.-> Agent__tool_0["DateTimeTool"];' in diagram
+        assert (
+            'Agent-.-> Agent__tool_1["QueryTool<br/>OllamaPromptDriver<br/>local/#34;alpha#34; #38; beta"];' in diagram
+        )
+
+    def test_workflow_with_nested_prompt_drivers(self):
+        workflow = Workflow(
+            tasks=[
+                PromptTask(
+                    id="start",
+                    prompt_driver=DummyPromptDriver(),
+                    tools=[DateTimeTool()],
+                    child_ids=["nested"],
+                ),
+                StructureRunTask(
+                    id="nested",
+                    structure_run_driver=LocalStructureRunDriver(
+                        create_structure=lambda: Pipeline(
+                            tasks=[
+                                PromptTask(
+                                    id="inner",
+                                    prompt_driver=OllamaPromptDriver(model="inner-model"),
+                                    tools=[DateTimeTool()],
+                                ),
+                            ]
+                        ),
+                    ),
+                ),
+            ]
+        )
+        diagram = self.decode_graph(StructureVisualizer(workflow, show_prompt_drivers=True).to_url())
+
+        assert 'Start["Start<br/>DummyPromptDriver"]--> Nested;' in diagram
+        assert diagram.count('Start__tool_0["DateTimeTool"]') == 1
+        assert "subgraph Nested" in diagram
+        assert diagram.count('Inner["Inner<br/>OllamaPromptDriver<br/>inner-model"]') == 1
+        assert diagram.count('Inner__tool_0["DateTimeTool"]') == 1
+
+    @staticmethod
+    def decode_graph(url: str) -> str:
+        return base64.b64decode(unquote(urlsplit(url).path.removeprefix("/svg/"))).decode()
