@@ -1,11 +1,20 @@
+from itertools import pairwise
+
 import pytest
 
 from griptape.artifacts import TextArtifact
 from griptape.chunkers import TextChunker
 from griptape.chunkers.chunk_separator import ChunkSeparator
+from griptape.common.reference import Reference
+from griptape.tokenizers import BaseTokenizer, SimpleTokenizer
 from tests.unit.chunkers.utils import gen_paragraph
 
 MAX_TOKENS = 50
+
+
+class ByteTokenizer(BaseTokenizer):
+    def count_tokens(self, text: str) -> int:
+        return len(text.encode("utf-8"))
 
 
 class TestTextChunker:
@@ -126,8 +135,6 @@ class TestTextChunker:
         assert chunks[-1].value.endswith("one, two three.")
 
     def test_artifact_reference(self, chunker):
-        from griptape.common.reference import Reference
-
         reference = Reference(authors=["jason"], title="pies I like")
         chunks = chunker.chunk(TextArtifact(gen_paragraph(MAX_TOKENS * 2, chunker.tokenizer, " "), reference=reference))
 
@@ -150,3 +157,104 @@ class TestTextChunker:
         assert len(chunker.chunk("foo bar baz ")) == 2
 
         assert len(chunker.chunk("foo  bar baz")) == 2
+
+    def test_overlapping_chunks(self):
+        tokenizer = SimpleTokenizer(characters_per_token=1)
+        chunker = TextChunker(max_tokens=4, tokenizer=tokenizer)
+        chunker.overlap_tokens = 1
+        reference = Reference(authors=["jason"], title="pies I like")
+        text = TextArtifact("abcdefgh", reference=reference)
+
+        chunks = chunker.chunk(text)
+
+        assert [chunk.value for chunk in chunks] == ["abcd", "defg", "gh"]
+        assert all(chunk.reference == reference for chunk in chunks)
+        assert all(tokenizer.count_tokens(chunk.value) <= chunker.max_tokens for chunk in chunks)
+
+    @pytest.mark.parametrize("text", ["", " a "])
+    def test_overlap_returns_single_chunk_when_text_fits(self, text):
+        chunker = TextChunker(max_tokens=4, overlap_tokens=1, tokenizer=SimpleTokenizer(characters_per_token=1))
+
+        assert [chunk.value for chunk in chunker.chunk(text)] == [text]
+
+    def test_overlap_preserves_whitespace(self):
+        chunker = TextChunker(
+            max_tokens=4, overlap_tokens=1, tokenizer=SimpleTokenizer(characters_per_token=1), separators=[]
+        )
+        text = " a  b\n\n c "
+
+        chunks = [chunk.value for chunk in chunker.chunk(text)]
+
+        assert all(previous[-1] == current[0] for previous, current in pairwise(chunks))
+        assert chunks[0] + "".join(chunk[1:] for chunk in chunks[1:]) == text
+        assert all(len(chunk) <= chunker.max_tokens for chunk in chunks)
+
+    def test_overlap_yields_to_a_character_that_fills_the_chunk(self):
+        chunker = TextChunker(max_tokens=3, overlap_tokens=1, tokenizer=ByteTokenizer(model="utf-8"))
+
+        assert [chunk.value for chunk in chunker.chunk("a界b")] == ["a", "界", "b"]
+
+    def test_overlap_raises_when_a_character_exceeds_the_chunk_budget(self):
+        chunker = TextChunker(max_tokens=2, overlap_tokens=1, tokenizer=ByteTokenizer(model="utf-8"))
+
+        with pytest.raises(ValueError, match="Text at character 1 cannot fit within max_tokens"):
+            chunker.chunk("a界b")
+
+        assert [chunk.value for chunk in chunker.chunk("abcd")] == ["ab", "bc", "cd"]
+
+    def test_zero_overlap_matches_default(self):
+        tokenizer = SimpleTokenizer(characters_per_token=1)
+        default = TextChunker(max_tokens=4, tokenizer=tokenizer)
+        explicit = TextChunker(max_tokens=4, overlap_tokens=0, tokenizer=tokenizer)
+        text = "ab  cd ef"
+
+        assert [chunk.value for chunk in explicit.chunk(text)] == [chunk.value for chunk in default.chunk(text)]
+
+    @pytest.mark.parametrize("overlap", [-1, 4, 5])
+    def test_invalid_overlap(self, overlap):
+        with pytest.raises(ValueError, match="overlap_tokens"):
+            TextChunker(max_tokens=4, overlap_tokens=overlap, tokenizer=SimpleTokenizer(characters_per_token=1))
+
+    @pytest.mark.parametrize(("is_prefix", "first", "second"), [(True, "abc", "c::def"), (False, "abc::", "defgh")])
+    def test_overlap_at_separator(self, is_prefix, first, second):
+        chunker = TextChunker(
+            tokenizer=SimpleTokenizer(characters_per_token=1),
+            max_tokens=6,
+            overlap_tokens=1,
+            separators=[ChunkSeparator("::", is_prefix=is_prefix)],
+        )
+
+        chunks = [chunk.value for chunk in chunker.chunk("abc::defgh")]
+
+        assert chunks[0] == first
+        assert chunks[1] == second
+
+    def test_overlap_skips_a_separator_that_would_exceed_the_chunk_budget(self):
+        class MergingTokenizer(BaseTokenizer):
+            def count_tokens(self, text: str) -> int:
+                # Treat the four-character sequence as one token.
+                return len(text.replace("abcx", "!"))
+
+        tokenizer = MergingTokenizer(model="test")
+        chunker = TextChunker(
+            tokenizer=tokenizer, max_tokens=2, overlap_tokens=1, separators=[ChunkSeparator("x", is_prefix=True)]
+        )
+
+        chunks = [chunk.value for chunk in chunker.chunk("abcxyz")]
+
+        assert chunks == ["abcxy", "yz"]
+        assert all(tokenizer.count_tokens(chunk) <= chunker.max_tokens for chunk in chunks)
+
+    @pytest.mark.parametrize("is_prefix", [False, True])
+    def test_overlap_keeps_a_multicharacter_separator_together(self, is_prefix):
+        chunker = TextChunker(
+            tokenizer=SimpleTokenizer(characters_per_token=1),
+            max_tokens=5,
+            overlap_tokens=4,
+            separators=[ChunkSeparator("###", is_prefix=is_prefix)],
+        )
+
+        chunks = [chunk.value for chunk in chunker.chunk("abcde###xyz")]
+
+        assert any("###" in chunk for chunk in chunks)
+        assert all("#" not in chunk or "###" in chunk for chunk in chunks)
