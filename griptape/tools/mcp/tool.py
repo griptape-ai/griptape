@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import re
 import threading
 from types import MethodType
@@ -20,10 +21,16 @@ from griptape.artifacts import (
     ListArtifact,
     TextArtifact,
 )
+from griptape.configs import Defaults
 from griptape.tools import BaseTool
 from griptape.utils.decorators import activity
 
 from .sessions import Connection, create_session
+
+logger = logging.getLogger(Defaults.logging_config.logger_name)
+
+# Upper bound on tools/list pages, so a server that never stops returning cursors cannot hang initialization.
+MAX_TOOL_LIST_PAGES = 1000
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -148,11 +155,33 @@ class MCPTool(BaseTool):
     async def _init_activities(self) -> None:
         async with self._get_session() as session:
             await session.initialize()
-            tools_response = await session.list_tools()
+            tools = await self._list_all_tools(session)
 
-        for tool in tools_response.tools:
+        for tool in tools:
             activity_handler = self._create_activity_handler(tool)
             setattr(self, self._sanitize_activity_name(tool.name), MethodType(activity_handler, self))
+
+    @staticmethod
+    async def _list_all_tools(session: ClientSession) -> list[types.Tool]:
+        """Lists every tool the server offers, following `next_cursor` across `tools/list` pages."""
+        from mcp import types  # pyright: ignore[reportAttributeAccessIssue]
+
+        response = await session.list_tools()
+        tools = list(response.tools)
+        seen_cursors: set[str] = set()
+        while (cursor := response.next_cursor) is not None:
+            if cursor in seen_cursors:
+                logger.warning("MCP server repeated tools/list cursor %r", cursor)
+                break
+            if len(seen_cursors) + 1 >= MAX_TOOL_LIST_PAGES:
+                logger.warning(
+                    "MCP tools/list returned more than %d pages, using the tools read so far", MAX_TOOL_LIST_PAGES
+                )
+                break
+            seen_cursors.add(cursor)
+            response = await session.list_tools(params=types.PaginatedRequestParams(cursor=cursor))
+            tools.extend(response.tools)
+        return tools
 
     def _get_session(self) -> _AsyncGeneratorContextManager[ClientSession, None]:
         return create_session(self.connection)
