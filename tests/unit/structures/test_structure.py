@@ -69,6 +69,7 @@ class TestStructure:
                     "type": agent.tasks[0].type,
                     "id": agent.tasks[0].id,
                     "state": str(agent.tasks[0].state),
+                    "system_prompt": None,
                     "parent_ids": agent.tasks[0].parent_ids,
                     "child_ids": agent.tasks[0].child_ids,
                     "max_meta_memory_entries": agent.tasks[0].max_meta_memory_entries,

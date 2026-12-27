@@ -193,6 +193,83 @@ class TestPromptTask:
         assert task.prompt_stack.messages[2].is_user()
         assert task.prompt_stack.messages[2].to_text() == "test value"
 
+    def test_system_prompt_with_structure_and_task_rules(self):
+        task = PromptTask("What's on the menu?", rules=[Rule("List the desserts.")])
+        Pipeline(rulesets=[Ruleset("Service", rules=[Rule("Answer in French.")])]).add_task(task)
+        task.system_prompt = "Use the literal placeholder {{ menu }}."
+
+        system, user = task.prompt_stack.messages
+
+        assert system.is_system()
+        assert system.to_text().count("Use the literal placeholder {{ menu }}.") == 1
+        assert system.to_text().count("Answer in French.") == 1
+        assert system.to_text().count("List the desserts.") == 1
+        assert user.is_user()
+        assert user.to_text() == "What's on the menu?"
+
+    def test_replacing_and_clearing_system_prompt_with_tools_and_memory(self):
+        from griptape.memory.meta import ActionSubtaskMetaEntry
+
+        tool = MockTool()
+        task = PromptTask("Summarize.", tools=[tool], prompt_driver=MockPromptDriver(use_native_tools=False))
+        pipeline = Pipeline()
+        pipeline.add_task(task)
+        pipeline.meta_memory.add_entry(ActionSubtaskMetaEntry(actions="[]", answer="Previous tool result"))
+        default_prompt = task.prompt_stack.messages[0].to_text()
+        assert tool.name in default_prompt
+        assert "Previous tool result" in default_prompt
+
+        task.system_prompt = "Write one paragraph."
+        assert task.prompt_stack.messages[0].to_text() == "Write one paragraph."
+
+        task.system_prompt = "Write three bullets."
+        assert task.prompt_stack.messages[0].to_text() == "Write three bullets."
+
+        task.system_prompt = None
+        assert task.prompt_stack.messages[0].to_text() == default_prompt
+
+    def test_custom_system_template_keeps_full_control(self):
+        task = PromptTask("Summarize.", rules=[Rule("Be brief.")], generate_system_template=lambda _: "Custom template")
+
+        assert task.prompt_stack.messages[0].to_text() == "Custom template"
+
+    def test_empty_system_prompt_with_conversation_memory(self):
+        def unexpected_template(_):
+            pytest.fail("The task should use the supplied system prompt")
+
+        task = PromptTask(
+            "Next question",
+            system_prompt="",
+            generate_system_template=unexpected_template,
+            conversation_memory=ConversationMemory(
+                runs=[Run(input=TextArtifact("First question"), output=TextArtifact("First answer"))]
+            ),
+        )
+        assert [message.to_text() for message in task.prompt_stack.messages] == [
+            "First question",
+            "First answer",
+            "Next question",
+        ]
+
+        task.rules.append(Rule("Be brief."))
+        system, first, answer, current = task.prompt_stack.messages
+        assert system.is_system()
+        assert system.to_text().count("Be brief.") == 1
+        assert [message.to_text() for message in (first, answer, current)] == [
+            "First question",
+            "First answer",
+            "Next question",
+        ]
+
+    def test_system_prompt_round_trip(self):
+        task = PromptTask(system_prompt="Report distances in km.")
+        config = task.to_dict()
+        config["prompt_driver"]["module_name"] = "tests.mocks.mock_prompt_driver"
+
+        assert PromptTask.from_dict(config).system_prompt == "Report distances in km."
+        del config["system_prompt"]
+        assert PromptTask.from_dict(config).system_prompt is None
+
     def test_prompt_stack_empty_native_schema(self):
         task = PromptTask(
             input="foo",

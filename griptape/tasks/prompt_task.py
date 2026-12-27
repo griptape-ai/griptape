@@ -53,6 +53,7 @@ class PromptTask(
         default=Factory(lambda: Defaults.drivers_config.prompt_driver), kw_only=True, metadata={"serializable": True}
     )
     output_schema: Schema | type[BaseModel] | None = field(default=None, kw_only=True)
+    system_prompt: str | None = field(default=None, kw_only=True, metadata={"serializable": True})
     generate_system_template: Callable[[PromptTask], str] = field(
         default=Factory(lambda self: self.default_generate_system_template, takes_self=True),
         kw_only=True,
@@ -127,9 +128,14 @@ class PromptTask(
         stack = PromptStack(tools=self.tools, output_schema=self.output_schema)
         memory = self.conversation_memory
 
-        system_template = self.generate_system_template(self)
-        if system_template:
-            stack.add_system_message(system_template)
+        if self.system_prompt is None:
+            system_prompt = self.generate_system_template(self)
+        else:
+            rules = J2("rulesets/rulesets.j2").render(rulesets=self.rulesets)
+            system_prompt = "\n\n".join(part for part in (self.system_prompt, rules) if part)
+
+        if system_prompt:
+            stack.add_system_message(system_prompt)
 
         stack.add_user_message(self.input)
 
@@ -141,7 +147,7 @@ class PromptTask(
 
         if memory is not None:
             # inserting at index 1 to place memory right after system prompt
-            memory.add_to_prompt_stack(self.prompt_driver, stack, 1 if system_template else 0)
+            memory.add_to_prompt_stack(self.prompt_driver, stack, 1 if system_prompt else 0)
 
         return stack
 

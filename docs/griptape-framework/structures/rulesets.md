@@ -152,8 +152,10 @@ While Rulesets are the preferred way to steer LLM output, sometimes you may want
     --8<-- "docs/griptape-framework/structures/logs/generate_system_prompt.txt"
     ```
 
-Note that when overriding the system prompt, it is your responsibility to integrate anything that goes in [by default](https://github.com/griptape-ai/griptape/blob/6b31c129fc19a9ba4bdb205ad9e2a40aef9b121f/griptape/tasks/prompt_task.py?plain=1#L216-L221).
-You can achieve this by appending the default system prompt to your custom prompt like so:
+To replace the default instructions and keep the rules from both the structure and the task, set `PromptTask.system_prompt`.
+The task uses the text literally and appends the rules to the same system message. This also replaces the default tool-use instructions and meta memory.
+If your model needs those instructions, use `generate_system_template` and append `task.default_generate_system_template(task)` to your text.
+Setting `system_prompt` takes precedence over the callback.
 
 === "Code"
 
