@@ -1,13 +1,16 @@
 import re
 from contextlib import nullcontext
+from unittest.mock import Mock
 
 import pytest
 import schema
 from pydantic import BaseModel, create_model
 
+from griptape.artifacts import ActionArtifact, ErrorArtifact
 from griptape.artifacts.image_artifact import ImageArtifact
 from griptape.artifacts.list_artifact import ListArtifact
 from griptape.artifacts.text_artifact import TextArtifact
+from griptape.common import PromptStack, ToolAction
 from griptape.memory.structure import ConversationMemory
 from griptape.memory.structure.run import Run
 from griptape.rules import Rule
@@ -260,6 +263,93 @@ class TestPromptTask:
 
         task.run()
         assert len(task.subtasks) == 2
+
+    @pytest.mark.parametrize(
+        ("max_tool_retries", "batches", "expected_calls", "last_error"),
+        [
+            pytest.param(0, [[("test_error", "failure")]], ["failure"], "error failure", id="tool-error"),
+            pytest.param(0, [[("test", 123)]], [], "validation error", id="invalid-tool-input"),
+            pytest.param(0, [[("missing", "arg")]], [], "ToolAction input parsing error", id="unknown-activity"),
+            pytest.param(2, [[("missing", "arg")]], [], "ToolAction input parsing error", id="unusable-call"),
+            pytest.param(
+                1,
+                [[("test_error", "failure")], [("missing", "arg")]],
+                ["failure"],
+                "ToolAction input parsing error",
+                id="unknown-activity-after-retry",
+            ),
+            pytest.param(
+                1,
+                [
+                    [("test_error", "first"), ("test_error", "second"), ("test", "sibling")],
+                    [("test", "success")],
+                    [("test_error", "last")],
+                ],
+                ["first", "second", "sibling", "success", "last"],
+                "error last",
+                id="failed-batches-across-success",
+            ),
+        ],
+    )
+    def test_tool_retry_limit(self, monkeypatch, max_tool_retries, batches, expected_calls, last_error):
+        tool = MockTool()
+        driver = MockPromptDriver(use_native_tools=True)
+        task = PromptTask(
+            "lookup", tools=[tool], prompt_driver=driver, output_schema=create_model("Result", ok=(bool, ...))
+        )
+        task.max_tool_retries = max_tool_retries
+
+        responses = []
+        for batch in [*batches, [("test", "unexpected")]]:
+            actions = [
+                ToolAction(tag=str(tag), name=tool.name, path=path, input={"test": value})
+                for tag, (path, value) in enumerate(batch)
+            ]
+            responses.append(PromptStack().add_assistant_message(ListArtifact([ActionArtifact(a) for a in actions])))
+        responses.append(PromptStack().add_assistant_message('{"ok": true}'))
+        ask = Mock(side_effect=responses)
+        execute = Mock(wraps=tool.run)
+        monkeypatch.setattr(driver, "run", ask)
+        monkeypatch.setattr(tool, "run", execute)
+
+        output = task.run()
+
+        actual_calls = [call.args[2].input["test"] for call in execute.call_args_list]
+        assert (ask.call_count, sorted(actual_calls)) == (len(batches), sorted(expected_calls))
+        assert isinstance(output, ErrorArtifact)
+        assert last_error in output.to_text()
+
+    def test_custom_runner_can_handle_another_tasks_error(self):
+        nested = PromptTask(
+            "lookup",
+            tools=[MockTool()],
+            max_tool_retries=0,
+            prompt_driver=MockPromptDriver(
+                mock_output='Actions: [{"tag":"lookup","name":"MockTool","path":"test_error","input":{"test":"lookup"}}]'
+            ),
+        )
+        recover = Mock(return_value=TextArtifact("recovered"))
+        task = PromptTask(
+            "lookup", tools=[MockTool()], max_tool_retries=0, subtask_runners=[lambda _: nested.run(), recover]
+        )
+
+        assert task.run().to_text() == "recovered"
+        recover.assert_called_once_with(nested.output)
+        assert isinstance(nested.output, ErrorArtifact)
+        assert "error lookup" in nested.output.to_text()
+
+    def test_tool_retry_budget_resets_for_each_run(self):
+        failed_call = 'Actions: [{"tag":"lookup","name":"MockTool","path":"test_error","input":{"test":"lookup"}}]'
+        replies = iter([failed_call, "Answer: first", failed_call, "Answer: second"])
+        task = PromptTask(
+            "lookup",
+            tools=[MockTool()],
+            max_tool_retries=1,
+            prompt_driver=MockPromptDriver(mock_output=lambda _: next(replies)),
+        )
+
+        assert task.run().to_text() == "first"
+        assert task.run().to_text() == "second"
 
     @pytest.mark.parametrize("structured_output_strategy", ["native"])
     @pytest.mark.parametrize(

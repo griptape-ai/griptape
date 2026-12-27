@@ -10,6 +10,7 @@ from griptape.common import observable
 from griptape.configs import Defaults
 from griptape.structures import Structure
 from griptape.tasks import PromptTask
+from griptape.tasks.prompt_task import _validate_max_tool_retries
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -34,6 +35,7 @@ class Agent(Structure):
     tools: list[BaseTool] = field(factory=list, kw_only=True)
     max_meta_memory_entries: int | None = field(default=20, kw_only=True)
     max_subtasks: int | None = field(default=None, kw_only=True)
+    max_tool_retries: int | None = field(default=None, kw_only=True, validator=_validate_max_tool_retries)
     fail_fast: bool = field(default=False, kw_only=True)
     _tasks: list[BaseTask | list[BaseTask]] = field(
         factory=list, kw_only=True, alias="tasks", metadata={"serializable": True}
@@ -109,6 +111,7 @@ class Agent(Structure):
             "tools": self.tools,
             "output_schema": self.output_schema,
             "max_meta_memory_entries": self.max_meta_memory_entries,
+            "max_tool_retries": self.max_tool_retries,
         }
 
         if self.max_subtasks is not None:

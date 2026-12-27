@@ -76,6 +76,7 @@ class TestStructure:
                     "rulesets": [],
                     "rules": [],
                     "max_subtasks": 20,
+                    "max_tool_retries": None,
                     "tools": [],
                     "prompt_driver": {
                         "extra_params": {},

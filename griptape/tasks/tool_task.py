@@ -32,6 +32,7 @@ class ToolTask(PromptTask, ActionsSubtaskOriginMixin):
     task_memory: TaskMemory | None = field(default=None, kw_only=True)
     tools: list[BaseTool] = field(factory=list, kw_only=True, metadata={"serializable": False})
     max_subtasks: int = field(default=DEFAULT_MAX_STEPS, kw_only=True, metadata={"serializable": False})
+    max_tool_retries: int | None = field(default=None, init=False, metadata={"serializable": False})
 
     @property
     def prompt_stack(self) -> PromptStack:
