@@ -4,6 +4,7 @@ from schema import Schema
 from griptape.common import PromptStack, TextDeltaMessageContent
 from griptape.drivers.prompt.huggingface_hub import HuggingFaceHubPromptDriver
 
+REVISION = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
 class TestHuggingFaceHubPromptDriver:
     HUGGINGFACE_HUB_OUTPUT_SCHEMA = {
@@ -52,14 +53,14 @@ class TestHuggingFaceHubPromptDriver:
         return mock_autotokenizer
 
     def test_init(self):
-        assert HuggingFaceHubPromptDriver(api_token="foobar", model="gpt2")
+        assert HuggingFaceHubPromptDriver(api_token="foobar", model="gpt2", revision=REVISION)
 
     @pytest.mark.parametrize("structured_output_strategy", ["native", "rule", "foo"])
     def test_try_run(self, prompt_stack, mock_client, structured_output_strategy):
         # Given
         driver = HuggingFaceHubPromptDriver(
             api_token="api-token",
-            model="repo-id",
+            model="repo-id", revision=REVISION,
             extra_params={"foo": "bar"},
             structured_output_strategy=structured_output_strategy,
         )
@@ -90,7 +91,7 @@ class TestHuggingFaceHubPromptDriver:
         # Given
         driver = HuggingFaceHubPromptDriver(
             api_token="api-token",
-            model="repo-id",
+            model="repo-id", revision=REVISION,
             stream=True,
             extra_params={"foo": "bar"},
             structured_output_strategy=structured_output_strategy,
@@ -123,9 +124,9 @@ class TestHuggingFaceHubPromptDriver:
         assert event.usage.output_tokens == 3
 
     def test_verify_structured_output_strategy(self):
-        assert HuggingFaceHubPromptDriver(model="foo", api_token="bar", structured_output_strategy="native")
+        assert HuggingFaceHubPromptDriver(model="foo", revision=REVISION, api_token="bar", structured_output_strategy="native")
 
         with pytest.raises(
             ValueError, match="HuggingFaceHubPromptDriver does not support `tool` structured output strategy."
         ):
-            HuggingFaceHubPromptDriver(model="foo", api_token="bar", structured_output_strategy="tool")
+            HuggingFaceHubPromptDriver(model="foo", revision=REVISION, api_token="bar", structured_output_strategy="tool")

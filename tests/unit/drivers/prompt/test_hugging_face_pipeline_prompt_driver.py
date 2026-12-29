@@ -3,6 +3,7 @@ import pytest
 from griptape.common import PromptStack
 from griptape.drivers.prompt.huggingface_pipeline import HuggingFacePipelinePromptDriver
 
+REVISION = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
 class TestHuggingFacePipelinePromptDriver:
     @pytest.fixture(autouse=True)
@@ -40,13 +41,28 @@ class TestHuggingFacePipelinePromptDriver:
         ]
 
     def test_init(self, mock_pipeline):
-        assert HuggingFacePipelinePromptDriver(model="gpt2", max_tokens=42, pipeline=mock_pipeline)
+        assert HuggingFacePipelinePromptDriver(model="gpt2", revision=REVISION, max_tokens=42, pipeline=mock_pipeline)
+
+    def test_pipeline_forwards_revision(self, mocker):
+        pipeline = mocker.patch("transformers.pipeline")
+        pipeline.return_value.task = "text-generation"
+
+        driver = HuggingFacePipelinePromptDriver(model="gpt2", revision=REVISION)
+        _ = driver.pipeline
+
+        pipeline.assert_called_once_with(
+            task="text-generation",
+            model="gpt2",
+            max_new_tokens=250,
+            tokenizer=driver.tokenizer.tokenizer,
+            revision=REVISION,
+        )
 
     @pytest.mark.parametrize("structured_output_strategy", ["rule", "foo"])
     def test_try_run(self, prompt_stack, messages, mock_pipeline, structured_output_strategy):
         # Given
         driver = HuggingFacePipelinePromptDriver(
-            model="foo",
+            model="foo", revision=REVISION,
             max_tokens=42,
             extra_params={"foo": "bar"},
             pipeline=mock_pipeline,
@@ -66,7 +82,7 @@ class TestHuggingFacePipelinePromptDriver:
     def test_try_stream(self, prompt_stack, mock_pipeline, structured_output_strategy):
         # Given
         driver = HuggingFacePipelinePromptDriver(
-            model="foo", max_tokens=42, pipeline=mock_pipeline, structured_output_strategy=structured_output_strategy
+            model="foo", revision=REVISION, max_tokens=42, pipeline=mock_pipeline, structured_output_strategy=structured_output_strategy
         )
 
         # When
@@ -78,7 +94,7 @@ class TestHuggingFacePipelinePromptDriver:
     @pytest.mark.parametrize("choices", [[], [1, 2]])
     def test_try_run_throws_when_multiple_choices_returned(self, choices, mock_pipeline, prompt_stack):
         # Given
-        driver = HuggingFacePipelinePromptDriver(model="foo", max_tokens=42, pipeline=mock_pipeline)
+        driver = HuggingFacePipelinePromptDriver(model="foo", revision=REVISION, max_tokens=42, pipeline=mock_pipeline)
         mock_pipeline.return_value = choices
 
         # When
@@ -90,7 +106,7 @@ class TestHuggingFacePipelinePromptDriver:
 
     def test_try_run_throws_when_non_list(self, mock_pipeline, prompt_stack):
         # Given
-        driver = HuggingFacePipelinePromptDriver(model="foo", max_tokens=42, pipeline=mock_pipeline)
+        driver = HuggingFacePipelinePromptDriver(model="foo", revision=REVISION, max_tokens=42, pipeline=mock_pipeline)
         mock_pipeline.return_value = {}
 
         # When
@@ -102,7 +118,7 @@ class TestHuggingFacePipelinePromptDriver:
 
     def test_prompt_stack_to_string(self, prompt_stack, mock_pipeline):
         # Given
-        driver = HuggingFacePipelinePromptDriver(model="foo", max_tokens=42, pipeline=mock_pipeline)
+        driver = HuggingFacePipelinePromptDriver(model="foo", revision=REVISION, max_tokens=42, pipeline=mock_pipeline)
 
         # When
         result = driver.prompt_stack_to_string(prompt_stack)
@@ -111,9 +127,9 @@ class TestHuggingFacePipelinePromptDriver:
         assert result == "model-output"
 
     def test_verify_structured_output_strategy(self):
-        assert HuggingFacePipelinePromptDriver(model="foo", structured_output_strategy="rule")
+        assert HuggingFacePipelinePromptDriver(model="foo", revision=REVISION, structured_output_strategy="rule")
 
         with pytest.raises(
             ValueError, match="HuggingFacePipelinePromptDriver does not support `native` structured output strategy."
         ):
-            HuggingFacePipelinePromptDriver(model="foo", structured_output_strategy="native")
+            HuggingFacePipelinePromptDriver(model="foo", revision=REVISION, structured_output_strategy="native")

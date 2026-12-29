@@ -1,7 +1,10 @@
+import os
+
 from griptape.tokenizers import HuggingFaceTokenizer
 
 tokenizer = HuggingFaceTokenizer(
     model="sentence-transformers/all-MiniLM-L6-v2",
+    revision=os.environ["HUGGINGFACE_MODEL_REVISION"],
     max_output_tokens=512,
 )
 

@@ -1,3 +1,5 @@
+import os
+
 from griptape.artifacts import TextArtifact
 from griptape.drivers.image_generation.huggingface_pipeline import HuggingFacePipelineImageGenerationDriver
 from griptape.drivers.image_generation_pipeline.stable_diffusion_3_controlnet import (
@@ -17,8 +19,10 @@ controlnet_task = VariationImageGenerationTask(
         device="cuda",
         pipeline_driver=StableDiffusion3ControlNetImageGenerationPipelineDriver(
             controlnet_model="InstantX/SD3-Controlnet-Canny",
+            controlnet_revision=os.environ["HUGGINGFACE_CONTROLNET_REVISION"],
             height=768,
             width=1024,
+            revision=os.environ["HUGGINGFACE_MODEL_REVISION"],
         ),
     ),
 )
