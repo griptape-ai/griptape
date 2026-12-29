@@ -12,6 +12,7 @@ from griptape.drivers.prompt import BasePromptDriver
 from griptape.tokenizers import HuggingFaceTokenizer
 from griptape.utils import import_optional_dependency
 from griptape.utils.decorators import lazy_property
+from griptape.utils.huggingface import get_huggingface_revision
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -29,13 +30,17 @@ class HuggingFacePipelinePromptDriver(BasePromptDriver):
 
     Attributes:
         model: Hugging Face Hub model name.
+        revision: Hugging Face model repository commit SHA.
     """
 
     max_tokens: int = field(default=250, kw_only=True, metadata={"serializable": True})
     model: str = field(kw_only=True, metadata={"serializable": True})
+    revision: str | None = field(default=None, kw_only=True, metadata={"serializable": True})
     tokenizer: HuggingFaceTokenizer = field(
         default=Factory(
-            lambda self: HuggingFaceTokenizer(model=self.model, max_output_tokens=self.max_tokens),
+            lambda self: HuggingFaceTokenizer(
+                model=self.model, revision=self.revision, max_output_tokens=self.max_tokens
+            ),
             takes_self=True,
         ),
         kw_only=True,
@@ -61,6 +66,7 @@ class HuggingFacePipelinePromptDriver(BasePromptDriver):
             model=self.model,
             max_new_tokens=self.max_tokens,
             tokenizer=self.tokenizer.tokenizer,
+            **get_huggingface_revision(self.model, self.revision),
         )
 
     @observable

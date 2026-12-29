@@ -7,6 +7,7 @@ agent = Agent(
     prompt_driver=AmazonSageMakerJumpstartPromptDriver(
         endpoint=os.environ["SAGEMAKER_LLAMA_3_INSTRUCT_ENDPOINT_NAME"],
         model="meta-llama/Meta-Llama-3-8B-Instruct",
+        revision=os.environ["HUGGINGFACE_MODEL_REVISION"],
     )
 )
 

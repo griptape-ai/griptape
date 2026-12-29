@@ -1,3 +1,5 @@
+import os
+
 from griptape.drivers.prompt.huggingface_pipeline import HuggingFacePipelinePromptDriver
 from griptape.rules import Rule, Ruleset
 from griptape.structures import Agent
@@ -5,6 +7,7 @@ from griptape.structures import Agent
 agent = Agent(
     prompt_driver=HuggingFacePipelinePromptDriver(
         model="TinyLlama/TinyLlama-1.1B-Chat-v1.0",
+        revision=os.environ["HUGGINGFACE_MODEL_REVISION"],
     ),
     rulesets=[
         Ruleset(

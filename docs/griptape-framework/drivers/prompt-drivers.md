@@ -288,6 +288,8 @@ This driver uses [Ollama tool calling](https://ollama.com/blog/tool-support) whe
 
 The [HuggingFaceHubPromptDriver](../../reference/griptape/drivers/prompt/huggingface_hub_prompt_driver.md) connects to the [Hugging Face Hub API](https://huggingface.co/docs/hub/api).
 
+When the driver creates a tokenizer from a Hugging Face model repository, configure `revision` with the repository's 40-character commit SHA. A local tokenizer path does not require a revision.
+
 !!! warning
 
     Not all models featured on the Hugging Face Hub are supported by this driver. Models that are not supported by
@@ -321,6 +323,8 @@ The [HuggingFaceHubPromptDriver](#hugging-face-hub) also supports [Text Generati
     This driver requires the `drivers-prompt-huggingface-pipeline` [extra](../index.md#extras).
 
 The [HuggingFacePipelinePromptDriver](../../reference/griptape/drivers/prompt/huggingface_pipeline_prompt_driver.md) uses [Hugging Face Pipelines](https://huggingface.co/docs/transformers/main_classes/pipelines) for inference locally.
+
+When loading a model from Hugging Face, configure `revision` with the model repository's 40-character commit SHA. Local model paths do not require a revision.
 
 !!! warning
 

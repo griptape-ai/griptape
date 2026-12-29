@@ -7,6 +7,7 @@ from griptape.structures import Agent
 agent = Agent(
     prompt_driver=HuggingFaceHubPromptDriver(
         model="HuggingFaceH4/zephyr-7b-beta",
+        revision=os.environ["HUGGINGFACE_MODEL_REVISION"],
         api_token=os.environ["HUGGINGFACE_HUB_ACCESS_TOKEN"],
     ),
     rulesets=[

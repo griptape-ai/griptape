@@ -47,7 +47,7 @@ class StableDiffusion3Img2ImgImageGenerationPipelineDriver(StableDiffusion3Image
         else:
             # If the model is a local directory or hosted on HuggingFace,
             # we load it using the from_pretrained method.
-            pipeline = sd3_img2img_pipeline.from_pretrained(model, **pipeline_params)
+            pipeline = sd3_img2img_pipeline.from_pretrained(model, **pipeline_params, **self._get_huggingface_revision(model))
 
         if self.enable_model_cpu_offload:
             pipeline.enable_model_cpu_offload()

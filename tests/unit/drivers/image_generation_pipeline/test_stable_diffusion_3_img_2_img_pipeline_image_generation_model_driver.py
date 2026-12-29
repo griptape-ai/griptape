@@ -8,11 +8,13 @@ from griptape.drivers.image_generation_pipeline.stable_diffusion_3_img_2_img imp
     StableDiffusion3Img2ImgImageGenerationPipelineDriver,
 )
 
+REVISION = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
 
 class TestStableDiffusion3Img2ImgPipelineImageGenerationModelDriver:
     @pytest.fixture()
     def model_driver(self):
-        return StableDiffusion3Img2ImgImageGenerationPipelineDriver()
+        return StableDiffusion3Img2ImgImageGenerationPipelineDriver(revision=REVISION)
 
     @pytest.fixture()
     def mock_import(self, monkeypatch):
@@ -28,7 +30,7 @@ class TestStableDiffusion3Img2ImgPipelineImageGenerationModelDriver:
         mock_sd3_img2img_pipeline = Mock()
         mock_import.return_value.StableDiffusion3Img2ImgPipeline = mock_sd3_img2img_pipeline
 
-        with patch("os.path.isfile", return_value=True):
+        with patch("os.path.isfile", return_value=True), patch("os.path.exists", return_value=True):
             result = model_driver.prepare_pipeline("local_model", "cuda")
 
         mock_sd3_img2img_pipeline.from_single_file.assert_called_once_with("local_model")
@@ -43,7 +45,7 @@ class TestStableDiffusion3Img2ImgPipelineImageGenerationModelDriver:
         with patch("os.path.isfile", return_value=False):
             result = model_driver.prepare_pipeline("huggingface/model", "cuda")
 
-        mock_sd3_img2img_pipeline.from_pretrained.assert_called_once_with("huggingface/model")
+        mock_sd3_img2img_pipeline.from_pretrained.assert_called_once_with("huggingface/model", revision=REVISION)
 
         assert result == mock_sd3_img2img_pipeline.from_pretrained.return_value
         result.to.assert_called_once_with("cuda")
@@ -60,6 +62,7 @@ class TestStableDiffusion3Img2ImgPipelineImageGenerationModelDriver:
 
         mock_sd3_img2img_pipeline.from_pretrained.assert_called_once_with(
             "huggingface/model",
+            revision=REVISION,
             torch_dtype=torch.float16,
             text_encoder_3=None,
             tokenizer_3=None,

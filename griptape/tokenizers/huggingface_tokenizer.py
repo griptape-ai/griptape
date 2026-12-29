@@ -6,6 +6,7 @@ from attrs import Factory, define, field
 
 from griptape.tokenizers import BaseTokenizer
 from griptape.utils import import_optional_dependency
+from griptape.utils.huggingface import get_huggingface_revision
 
 if TYPE_CHECKING:
     from transformers.tokenization_utils_base import PreTrainedTokenizerBase
@@ -13,9 +14,12 @@ if TYPE_CHECKING:
 
 @define()
 class HuggingFaceTokenizer(BaseTokenizer):
+    revision: str | None = field(default=None, kw_only=True, metadata={"serializable": True})
     tokenizer: PreTrainedTokenizerBase = field(
         default=Factory(
-            lambda self: import_optional_dependency("transformers").AutoTokenizer.from_pretrained(self.model),
+            lambda self: import_optional_dependency("transformers").AutoTokenizer.from_pretrained(
+                self.model, **get_huggingface_revision(self.model, self.revision)
+            ),
             takes_self=True,
         ),
         kw_only=True,

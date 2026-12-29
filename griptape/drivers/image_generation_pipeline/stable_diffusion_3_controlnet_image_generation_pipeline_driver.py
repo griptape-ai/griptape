@@ -7,6 +7,7 @@ from attrs import define, field
 
 from griptape.drivers.image_generation_pipeline.stable_diffusion_3 import StableDiffusion3ImageGenerationPipelineDriver
 from griptape.utils import import_optional_dependency
+from griptape.utils.huggingface import get_huggingface_revision
 
 if TYPE_CHECKING:
     from PIL.Image import Image
@@ -25,6 +26,7 @@ class StableDiffusion3ControlNetImageGenerationPipelineDriver(StableDiffusion3Im
     """
 
     controlnet_model: str = field(kw_only=True)
+    controlnet_revision: str | None = field(default=None, kw_only=True, metadata={"serializable": True})
     controlnet_conditioning_scale: float | None = field(default=None, kw_only=True, metadata={"serializable": True})
 
     def prepare_pipeline(self, model: str, device: str | None) -> Any:
@@ -49,17 +51,23 @@ class StableDiffusion3ControlNetImageGenerationPipelineDriver(StableDiffusion3Im
         # from_pretrained method if the model is a local directory or hosted on HuggingFace.
         if os.path.isfile(self.controlnet_model):
             pipeline_params["controlnet"] = sd3_controlnet_model.from_single_file(
-                self.controlnet_model, **controlnet_pipeline_params
+                self.controlnet_model,
+                **controlnet_pipeline_params,
+                **get_huggingface_revision(self.controlnet_model, self.controlnet_revision),
             )
         else:
             pipeline_params["controlnet"] = sd3_controlnet_model.from_pretrained(
-                self.controlnet_model, **controlnet_pipeline_params
+                self.controlnet_model,
+                **controlnet_pipeline_params,
+                **get_huggingface_revision(self.controlnet_model, self.controlnet_revision),
             )
 
         if os.path.isfile(model):
             pipeline = sd3_controlnet_pipeline.from_single_file(model, **pipeline_params)
         else:
-            pipeline = sd3_controlnet_pipeline.from_pretrained(model, **pipeline_params)
+            pipeline = sd3_controlnet_pipeline.from_pretrained(
+                model, **pipeline_params, **self._get_huggingface_revision(model)
+            )
 
         if self.enable_model_cpu_offload:
             pipeline.enable_model_cpu_offload()

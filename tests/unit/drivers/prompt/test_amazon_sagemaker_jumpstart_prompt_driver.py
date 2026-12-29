@@ -16,6 +16,8 @@ def to_streaming_body(data: Any) -> StreamingBody:
     return StreamingBody(BytesIO(encoded_body), len(encoded_body))
 
 
+REVISION = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
 class TestAmazonSageMakerJumpstartPromptDriver:
     @pytest.fixture(autouse=True)
     def tokenizer(self, mocker):
@@ -33,11 +35,11 @@ class TestAmazonSageMakerJumpstartPromptDriver:
         return mocker.patch("boto3.Session").return_value.client.return_value
 
     def test_init(self):
-        assert AmazonSageMakerJumpstartPromptDriver(endpoint="foo", model="bar")
+        assert AmazonSageMakerJumpstartPromptDriver(endpoint="foo", model="bar", revision=REVISION)
 
     def test_try_run(self, mock_client):
         # Given
-        driver = AmazonSageMakerJumpstartPromptDriver(endpoint="model", model="model", extra_params={"foo": "bar"})
+        driver = AmazonSageMakerJumpstartPromptDriver(endpoint="model", model="model", revision=REVISION, extra_params={"foo": "bar"})
         prompt_stack = PromptStack()
         prompt_stack.add_user_message("prompt-stack")
 
@@ -103,7 +105,7 @@ class TestAmazonSageMakerJumpstartPromptDriver:
 
     def test_try_stream(self, mock_client):
         # Given
-        driver = AmazonSageMakerJumpstartPromptDriver(endpoint="model", model="model")
+        driver = AmazonSageMakerJumpstartPromptDriver(endpoint="model", model="model", revision=REVISION)
         prompt_stack = PromptStack()
         prompt_stack.add_user_message("prompt-stack")
 
@@ -116,7 +118,7 @@ class TestAmazonSageMakerJumpstartPromptDriver:
 
     def test_stream_init(self):
         # Given
-        driver = AmazonSageMakerJumpstartPromptDriver(endpoint="model", model="model")
+        driver = AmazonSageMakerJumpstartPromptDriver(endpoint="model", model="model", revision=REVISION)
 
         # When
         with pytest.raises(ValueError) as e:
@@ -127,7 +129,7 @@ class TestAmazonSageMakerJumpstartPromptDriver:
 
     def test_try_run_throws_on_empty_response(self, mock_client):
         # Given
-        driver = AmazonSageMakerJumpstartPromptDriver(endpoint="model", model="model")
+        driver = AmazonSageMakerJumpstartPromptDriver(endpoint="model", model="model", revision=REVISION)
         mock_client.invoke_endpoint.return_value = {"Body": to_streaming_body([])}
         prompt_stack = PromptStack()
         prompt_stack.add_user_message("prompt-stack")
@@ -140,10 +142,10 @@ class TestAmazonSageMakerJumpstartPromptDriver:
         assert e.value.args[0] == "model response is empty"
 
     def test_verify_structured_output_strategy(self):
-        assert AmazonSageMakerJumpstartPromptDriver(endpoint="model", model="foo", structured_output_strategy="rule")
+        assert AmazonSageMakerJumpstartPromptDriver(endpoint="model", model="foo", revision=REVISION, structured_output_strategy="rule")
 
         with pytest.raises(
             ValueError,
             match="AmazonSageMakerJumpstartPromptDriver does not support `native` structured output strategy.",
         ):
-            AmazonSageMakerJumpstartPromptDriver(endpoint="model", model="foo", structured_output_strategy="native")
+            AmazonSageMakerJumpstartPromptDriver(endpoint="model", model="foo", revision=REVISION, structured_output_strategy="native")

@@ -8,11 +8,16 @@ from griptape.drivers.image_generation_pipeline.stable_diffusion_3_controlnet im
     StableDiffusion3ControlNetImageGenerationPipelineDriver,
 )
 
+REVISION = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+CONTROLNET_REVISION = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
 
 class TestStableDiffusion3ControlNetPipelineImageGenerationModelDriver:
     @pytest.fixture()
     def model_driver(self):
-        return StableDiffusion3ControlNetImageGenerationPipelineDriver(controlnet_model="controlnet_model")
+        return StableDiffusion3ControlNetImageGenerationPipelineDriver(
+            controlnet_model="controlnet_model", revision=REVISION, controlnet_revision=CONTROLNET_REVISION
+        )
 
     @pytest.fixture()
     def mock_import(self, monkeypatch):
@@ -32,7 +37,7 @@ class TestStableDiffusion3ControlNetPipelineImageGenerationModelDriver:
             Mock(StableDiffusion3ControlNetPipeline=mock_sd3_controlnet_pipeline),
         ]
 
-        with patch("os.path.isfile", return_value=True):
+        with patch("os.path.isfile", return_value=True), patch("os.path.exists", return_value=True):
             result = model_driver.prepare_pipeline("local_model", "cuda")
 
         mock_sd3_controlnet_model.from_single_file.assert_called_once_with("controlnet_model")
@@ -54,9 +59,11 @@ class TestStableDiffusion3ControlNetPipelineImageGenerationModelDriver:
         with patch("os.path.isfile", return_value=False):
             result = model_driver.prepare_pipeline("huggingface/model", "cuda")
 
-        mock_sd3_controlnet_model.from_pretrained.assert_called_once_with("controlnet_model")
+        mock_sd3_controlnet_model.from_pretrained.assert_called_once_with("controlnet_model", revision=CONTROLNET_REVISION)
         mock_sd3_controlnet_pipeline.from_pretrained.assert_called_once_with(
-            "huggingface/model", controlnet=mock_sd3_controlnet_model.from_pretrained.return_value
+            "huggingface/model",
+            revision=REVISION,
+            controlnet=mock_sd3_controlnet_model.from_pretrained.return_value,
         )
 
         assert result == mock_sd3_controlnet_pipeline.from_pretrained.return_value
@@ -76,8 +83,12 @@ class TestStableDiffusion3ControlNetPipelineImageGenerationModelDriver:
 
         result = model_driver.prepare_pipeline("huggingface/model", "cpu")
 
+        mock_sd3_controlnet_model.from_pretrained.assert_called_once_with(
+            "controlnet_model", revision=CONTROLNET_REVISION, torch_dtype=torch.float16
+        )
         mock_sd3_controlnet_pipeline.from_pretrained.assert_called_once_with(
             "huggingface/model",
+            revision=REVISION,
             controlnet=mock_sd3_controlnet_model.from_pretrained.return_value,
             torch_dtype=torch.float16,
             text_encoder_3=None,
